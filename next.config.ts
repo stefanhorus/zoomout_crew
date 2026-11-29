@@ -47,6 +47,7 @@ const nextConfig: NextConfig = {
         { source: "/cafedelmarphuket", destination: "/cafedelmarphuket/index.html" },
         { source: "/blackframe", destination: "/blackframe/index.html" },
         { source: "/dornatechno", destination: "/dornatechno/index.html" },
+        { source: "/quitelucky", destination: "/quitelucky/index.html" },
       ],
     };
   },
