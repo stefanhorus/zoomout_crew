@@ -51,6 +51,7 @@ const nextConfig: NextConfig = {
         { source: "/keepcomin", destination: "/keepcomin/index.html" },
         { source: "/matter", destination: "/matter/index.html" },
         { source: "/flyingcircus", destination: "/flyingcircus/index.html" },
+        { source: "/borgore", destination: "/borgore/index.html" },
       ],
     };
   },
