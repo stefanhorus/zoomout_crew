@@ -48,6 +48,9 @@ const nextConfig: NextConfig = {
         { source: "/blackframe", destination: "/blackframe/index.html" },
         { source: "/dornatechno", destination: "/dornatechno/index.html" },
         { source: "/quitelucky", destination: "/quitelucky/index.html" },
+        { source: "/keepcomin", destination: "/keepcomin/index.html" },
+        { source: "/matter", destination: "/matter/index.html" },
+        { source: "/flyingcircus", destination: "/flyingcircus/index.html" },
       ],
     };
   },
