@@ -2,6 +2,7 @@
 <html lang="ro">
 <head>
 <meta charset="utf-8">
+<base href="/18/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Majorate — Sipit Bar × Zoomout_crew</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,10 +27,8 @@ a{color:#111}a:hover{color:#000}
     <span style="display: block; color: #FF5A1F">facem noi.</span>
   </h1>
 
-  <div style="margin-top: 20px; aspect-ratio: 4 / 5; background: #111111; color: #F2EFE8; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; text-align: center; padding: 24px; box-sizing: border-box">
-    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#F2EFE8" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M10 8l6 4-6 4z" fill="#F2EFE8"></path></svg>
-    <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; letter-spacing: 0.06em">[CLIP 5–10 SEC — AFTERMOVIE DE LA UN EVENIMENT]</div>
-    <div style="font-size: 14px; color: #BDB9B0">Vertical, fără sunet, pornește singur, în buclă</div>
+  <div style="margin-top: 20px; aspect-ratio: 4 / 5; background: #111111; position: relative; overflow: hidden">
+    <video id="clip" muted playsinline autoplay loop preload="auto" poster="https://image.mux.com/ye3gKVLY2eF9k8wYm58kSLvTbuIWC3RUvmo53wsBX9U/thumbnail.jpg?time=28.6&width=720" aria-label="Aftermovie de la o petrecere la Ministry of Sound, Londra" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block"></video>
   </div>
 
   <div style="margin-top: 20px; background: #FF5A1F; padding: 18px 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px">
@@ -63,11 +62,11 @@ a{color:#111}a:hover{color:#000}
     <div style="display: flex; gap: 14px; align-items: baseline"><span style="font-family: 'Anton', sans-serif; font-size: 28px; color: #FF5A1F">3</span><span style="font-size: 17px; line-height: 1.4">Tu te distrezi. Primești pozele și aftermovie-ul în [X zile].</span></div>
   </div>
 
-  <div style="margin-top: 40px; aspect-ratio: 1 / 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+  <div style="margin-top: 40px; aspect-ratio: 1 / 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px">
     <div style="background: #DDD8CD; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; text-align: center; padding: 8px">[POZĂ EVENIMENT]</div>
     <div style="background: #DDD8CD; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; text-align: center; padding: 8px">[POZĂ BAR]</div>
     <div style="background: #DDD8CD; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; text-align: center; padding: 8px">[CADRU DRONĂ]</div>
-    <div style="background: #DDD8CD; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; text-align: center; padding: 8px">[POZĂ PRIETENI]</div>
+    <img src="media/prieteni.jpg" alt="Un grup de prieteni care râd în fața unei bărci" style="width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0">
   </div>
 
   <div style="margin-top: 40px; border: 2px solid #111111; padding: 20px; display: flex; flex-direction: column; gap: 12px">
@@ -83,5 +82,16 @@ a{color:#111}a:hover{color:#000}
   <div style="margin-top: 32px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; text-align: center">Zoomout_crew × Sipit Bar · Cluj-Napoca<br><a href="https://zoomoutcrew.com">zoomoutcrew.com</a></div>
 </div>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script>
+(function(){
+  var v=document.getElementById('clip'), A=26, B=36;
+  var src='https://stream.mux.com/ye3gKVLY2eF9k8wYm58kSLvTbuIWC3RUvmo53wsBX9U.m3u8';
+  if(window.Hls&&window.Hls.isSupported()){var h=new window.Hls({startPosition:A,capLevelToPlayerSize:true});h.loadSource(src);h.attachMedia(v);}
+  else{v.src=src;v.addEventListener('loadedmetadata',function(){v.currentTime=A;},{once:true});}
+  v.addEventListener('timeupdate',function(){if(v.currentTime>=B||v.currentTime<A-1){v.currentTime=A;}});
+  var p=v.play(); if(p&&p.catch)p.catch(function(){});
+})();
+</script>
 </body>
 </html>
