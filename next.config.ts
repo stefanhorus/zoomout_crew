@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
       // Pagini de pitch pentru clienți: fișiere statice în public/<slug>/ (cu <base href="/<slug>/"> în index.html),
       // servite la zoomoutcrew.com/<slug>. Sursa lor e în /Volumes/Extreme SSD/outreach/pitch/.
       afterFiles: [
+        { source: "/dranabucur", destination: "/dranabucur/index.html" },
         { source: "/18", destination: "/18/index.html" },
         { source: "/suncebeat2027", destination: "/suncebeat2027/index.html" },
         { source: "/disconnect", destination: "/disconnect/index.html" },
