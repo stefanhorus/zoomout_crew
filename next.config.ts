@@ -54,6 +54,7 @@ const nextConfig: NextConfig = {
         { source: "/matter", destination: "/matter/index.html" },
         { source: "/flyingcircus", destination: "/flyingcircus/index.html" },
         { source: "/borgore", destination: "/borgore/index.html" },
+        { source: "/festival", destination: "/festival/index.html" },
         { source: "/dj", destination: "/dj/index.html" },
         { source: "/experimentalbeach", destination: "/experimentalbeach/index.html" },
         { source: "/rampage", destination: "/rampage/index.html" },
