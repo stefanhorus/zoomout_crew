@@ -221,6 +221,14 @@ const ALL_PROJECTS: Project[] = [
     featured: true,
   },
   {
+    id: 21,
+    slug: "plan-b",
+    key: "portfolio.project21", // plan b, cluj: reel-ul serii de vineri, 5 dec 2026 (al patrulea cont Mux)
+    categories: ["events"],
+    videos: [{ playbackId: "XvFBvutt12avurv6ME38wZ7DUkqlhWgUEZq177rABNU", thumbTime: 6 }],
+    featured: true,
+  },
+  {
     id: 1,
     slug: "casa-numaa",
     key: "portfolio.project5", // casa numaa

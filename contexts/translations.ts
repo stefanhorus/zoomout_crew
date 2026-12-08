@@ -131,6 +131,8 @@ const baseTranslations: Record<Language, Record<string, string>> = {
     "portfolio.project19.description": "Music video for “Prrizzaa” by Geo$anu.",
     "portfolio.project20.title": "Barbaro x Risqué - Ministry of Sound Club",
     "portfolio.project20.description": "We filmed the Barbaro x Risqué night at Ministry of Sound in London: a recap reel of the night, a reel that follows Nico Ramírez from his arrival to the decks, and his full DJ set, almost an hour long.",
+    "portfolio.project21.title": "Plan B - Cluj",
+    "portfolio.project21.description": "A Friday night at Plan B in Cluj, filmed in one night: the DJ, the lights and the dancefloor, cut on the beat into a reel ready the next day.",
 
     // Services page
     "services.title": "Services",
@@ -421,6 +423,8 @@ const baseTranslations: Record<Language, Record<string, string>> = {
     "portfolio.project19.description": "Videoclipul pentru „Prrizzaa”, piesa lui Geo$anu.",
     "portfolio.project20.title": "Barbaro x Risqué - Ministry of Sound Club",
     "portfolio.project20.description": "Am filmat seara Barbaro x Risqué de la Ministry of Sound din Londra: un reel cu atmosfera serii, unul în care îl urmărim pe Nico Ramírez de la sosire până la pult și set-ul lui complet, de aproape o oră.",
+    "portfolio.project21.title": "Plan B - Cluj",
+    "portfolio.project21.description": "O seară de vineri la Plan B în Cluj, filmată într-o singură noapte: DJ-ul, luminile și ringul de dans, montate pe ritm într-un reel gata a doua zi.",
 
     // Services page
     "services.title": "Servicii",
