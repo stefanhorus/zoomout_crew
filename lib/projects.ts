@@ -225,6 +225,9 @@ const ALL_PROJECTS: Project[] = [
     slug: "plan-b",
     key: "portfolio.project21", // plan b, cluj: reel-ul serii de vineri, 5 dec 2026 (al patrulea cont Mux)
     categories: ["events"],
+    // B-ul auriu din poza de profil @plan.b.cluj, decupat de pe fundalul cu hieroglife
+    logo: withBasePath("/assets/brands/planb.png"),
+    overlayLogo: withBasePath("/assets/brands/white/planb.png"),
     videos: [{ playbackId: "XvFBvutt12avurv6ME38wZ7DUkqlhWgUEZq177rABNU", thumbTime: 6 }],
     featured: true,
   },
