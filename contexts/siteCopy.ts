@@ -1,3 +1,5 @@
+import { founderCopy } from "./founderCopy";
+
 // Textele noului design (v2). Se combină cu traducerile din LanguageContext.
 // Cuvintele dintre *steluțe* se afișează în italic serif (accent).
 
@@ -285,4 +287,4 @@ const ro: Copy = {
   "newsletter.later": "Poate mai târziu",
 };
 
-export const siteCopy = { en, ro };
+export const siteCopy = { en: { ...en, ...founderCopy.en }, ro: { ...ro, ...founderCopy.ro } };

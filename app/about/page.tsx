@@ -2,6 +2,7 @@
 
 import { motion, useScroll, useTransform } from "motion/react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRef } from "react";
 import { Reveal } from "@/components/motion/Reveal";
 import { SplitReveal } from "@/components/motion/SplitReveal";
@@ -54,6 +55,11 @@ export default function About() {
             </Reveal>
             <Reveal delay={0.1}>
               <p className="lead">{t("about2.story2")}</p>
+            </Reveal>
+            <Reveal delay={0.2}>
+              <Link href="/stefan" className="link-line text-paper">
+                {t("me.aboutLink")} →
+              </Link>
             </Reveal>
           </div>
         </div>
