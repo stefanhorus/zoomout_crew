@@ -1,4 +1,4 @@
-// Textele paginii /stefan (prezentarea fondatorului), în engleză și română.
+// Textele paginii /stefan (prezentarea fondatorului).
 type Copy = Record<string, string>;
 
 const en: Copy = {
@@ -61,64 +61,4 @@ const en: Copy = {
   "me.aboutLink": "Meet the founder",
 };
 
-const ro: Copy = {
-  "nav.founder": "Fondator",
-  "me.kicker": "Fondatorul",
-  "me.title": "Salut, sunt *Stefan-Horus.*",
-  "me.intro":
-    "Inginer de automatică, videograf și omul din spatele Zoomout_crew. Construiesc lucruri care leagă tehnologia, imaginile și oamenii: de la un AI care pilotează o dronă la clipuri care scot un brand în evidență.",
-  "me.stat1.value": "2024",
-  "me.stat1.label": "Am fondat Zoomout_crew",
-  "me.stat2.value": "7",
-  "me.stat2.label": "Turnee în SUA coordonate, 200+ invitați fiecare",
-  "me.stat3.value": "0,92",
-  "me.stat3.label": "Precizia detectorului AI făcut de mine pentru dronă",
-  "me.stat4.value": "C2 · B2",
-  "me.stat4.label": "Engleză · Germană",
-  "me.storyKicker": "Povestea mea",
-  "me.storyTitle": "Inginer de meserie, *povestitor din alegere.*",
-  "me.story1":
-    "Am studiat Automatică și Informatică Aplicată la Universitatea Tehnică din Cluj-Napoca. Pentru licență am construit o dronă care recunoaște oamenii în timp real și îi urmărește singură, cu o rețea neuronală proiectată și antrenată de mine.",
-  "me.story2":
-    "În paralel, în 2024, am pornit Zoomout_crew. Ce a început cu filmări aeriene a devenit o echipă de producție video pentru restaurante, evenimente, artiști și branduri, din Transilvania până în Sardinia și pe coasta de vest a SUA. Găsesc clienții, planific filmările, filmez, editez și fac și site-urile.",
-  "me.story3":
-    "Acum fac două mastere în paralel, E-Business la Universitatea Babeș-Bolyai și Management de proiect la UTCN, și caut următoarea provocare acolo unde se întâlnesc ingineria, businessul și creativitatea.",
-  "me.expKicker": "Experiență",
-  "me.expTitle": "Unde am *lucrat.*",
-  "me.exp1.date": "2024 – prezent",
-  "me.exp1.role": "Fondator, videograf și pilot de dronă",
-  "me.exp1.org": "Zoomout_crew, Cluj-Napoca",
-  "me.exp1.desc": "Reclame, conținut pentru social media, aftermovie-uri și filmări aeriene pentru restaurante, evenimente, HoReCa și imobiliare. Vânzări, producție, editare și site-ul firmei.",
-  "me.exp2.date": "aug – oct 2026",
-  "me.exp2.role": "Coordonator de grup, ghid și videograf",
-  "me.exp2.org": "Wild West Tour, SUA",
-  "me.exp2.desc": "Am condus un grup de peste 50 de persoane în 7 turnee pe coasta de vest a SUA și am organizat la fiecare turneu o petrecere cu peste 200 de invitați la The Cosmopolitan, Las Vegas.",
-  "me.exp3.date": "apr – aug 2026",
-  "me.exp3.role": "Video editor și creator de video AI",
-  "me.exp3.org": "Natural Healing, Transylvania Healing",
-  "me.exp3.desc": "Reclame pentru social media pentru patru clienți în paralel, cu filmări generate cu AI în Seedance, Kling și Grok.",
-  "me.exp4.date": "nov 2025 – iul 2026",
-  "me.exp4.role": "Working Student, programul TechTrek",
-  "me.exp4.org": "NTT DATA Romania",
-  "me.exp4.desc": "Șapte direcții tehnice în nouă luni: Java, C#/.NET, Angular, Power BI, Power Platform, Cyber Security și Support Engineering.",
-  "me.skillsKicker": "Ce aduc",
-  "me.skillsTitle": "Trei lumi, *un singur om.*",
-  "me.skill1.title": "Video și dronă",
-  "me.skill1.desc": "Filmare la sol și aeriană cu Sony A7 V și drone, editare în DaVinci Resolve, Premiere Pro și After Effects, 3D în Blender și video AI.",
-  "me.skill2.title": "Inginerie și AI",
-  "me.skill2.desc": "Python, PyTorch, computer vision, sisteme de control și PLC, Java și .NET, dezvoltare web cu Next.js și React.",
-  "me.skill3.title": "Business și proiecte",
-  "me.skill3.desc": "Găsirea și câștigarea clienților, oferte și negociere, coordonare de proiecte, Power BI și partea de business a produselor digitale.",
-  "me.eduKicker": "Studii",
-  "me.edu1": "Master E-Business · Universitatea Babeș-Bolyai · 2026 – prezent",
-  "me.edu2": "Master Management de proiect și evaluare imobiliară · UTCN · 2026 – prezent",
-  "me.edu3": "Inginer, Automatică și Informatică Aplicată · UTCN · 2022 – 2026",
-  "me.edu4": "Erasmus+ AI-Driven Software Testing cu Endava · Amsterdam · 2025",
-  "me.linksKicker": "Hai să vorbim",
-  "me.linksTitle": "Vrei să *lucrăm împreună?*",
-  "me.cv": "Descarcă CV-ul",
-  "me.github": "GitHub",
-  "me.aboutLink": "Cunoaște fondatorul",
-};
-
-export const founderCopy = { en, ro };
+export const founderCopy = { en };

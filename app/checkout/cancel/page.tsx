@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { withBasePath } from "@/lib/base-path";
 
 export default function CheckoutCancel() {
+  const { t } = useLanguage();
+
   return (
     <main className="min-h-screen text-white pt-24 pb-16 relative">
       {/* Background Image */}
@@ -43,17 +46,17 @@ export default function CheckoutCancel() {
               className="text-3xl md:text-4xl font-bold mb-2 text-white"
               style={{ fontFamily: "var(--font-playfair)" }}
             >
-              Plată anulată
+              {t("checkout.cancel.title")}
             </h1>
             <p className="text-gray-300 text-sm md:text-base">
-              Comanda ta a fost anulată. Nu a fost procesată nicio plată.
+              {t("checkout.cancel.message")}
             </p>
           </div>
 
           {/* Info Message */}
           <div className="mb-6 p-4 bg-gray-800/50 rounded-lg">
             <p className="text-gray-300 text-sm">
-              Dacă ai întrebări sau ai nevoie de asistență, te rugăm să ne contactezi.
+              {t("checkout.cancel.help")}
             </p>
           </div>
 
@@ -64,14 +67,14 @@ export default function CheckoutCancel() {
               className="liquid-glass-button text-white px-6 py-3 rounded-xl font-semibold transition-all hover:scale-105 text-center"
               style={{ fontFamily: "var(--font-roboto)" }}
             >
-              Înapoi la magazin
+              {t("checkout.cancel.shop")}
             </Link>
             <Link
               href="/contact"
               className="liquid-glass text-white px-6 py-3 rounded-xl font-semibold transition-all hover:scale-105 text-center"
               style={{ fontFamily: "var(--font-roboto)" }}
             >
-              Contactează-ne
+              {t("checkout.cancel.contact")}
             </Link>
           </div>
         </div>

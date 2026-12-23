@@ -27,7 +27,7 @@ const CATEGORIES: Array<{ value: ProductCategory; labelKey: string }> = [
 const BUNDLE_SAVINGS: Record<number, number> = { 11: 1000, 12: 450 };
 
 export default function Shop() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { formatPrice } = useCurrency();
   const { addToCart } = useCart();
   const [promoCopied, setPromoCopied] = useState(false);
@@ -52,8 +52,6 @@ export default function Shop() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedProduct]);
-
-  const description = (product: Product) => (language === "ro" && product.descriptionRo ? product.descriptionRo : product.description);
 
   const handleNewsletterClose = () => {
     setShowNewsletterPopup(false);
@@ -224,7 +222,7 @@ export default function Shop() {
 
                 <div className="mt-5 flex flex-1 flex-col">
                   <h3 className="text-xl font-semibold tracking-tight">{product.name}</h3>
-                  <p className="mt-2 line-clamp-2 text-sm text-mute">{description(product)}</p>
+                  <p className="mt-2 line-clamp-2 text-sm text-mute">{product.description}</p>
                   <div className="mt-5 flex items-end justify-between gap-4">
                     <div>
                       {product.originalPrice && <p className="text-sm text-mute line-through">{formatPrice(product.originalPrice)}</p>}
@@ -275,7 +273,7 @@ export default function Shop() {
                 <div onClick={(event) => event.stopPropagation()}>
                   <p className="kicker">{t(CATEGORIES.find((c) => c.value === selectedProduct.category)?.labelKey ?? "shop.title")}</p>
                   <h2 className="display-md mt-5">{selectedProduct.name}</h2>
-                  <p className="mt-8 whitespace-pre-line leading-relaxed text-paper-dim">{description(selectedProduct)}</p>
+                  <p className="mt-8 whitespace-pre-line leading-relaxed text-paper-dim">{selectedProduct.description}</p>
                   <div className="mt-10 flex flex-wrap items-end justify-between gap-6 border-t border-line pt-8">
                     <div>
                       {selectedProduct.originalPrice && (

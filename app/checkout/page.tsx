@@ -74,11 +74,11 @@ function CheckoutContent() {
   const getDiscountErrorMessage = (error?: string) => {
     switch (error) {
       case "duplicate":
-        return "Acest cod a fost deja aplicat";
+        return t("checkout.discountDuplicate");
       case "max":
-        return "Poți folosi maximum 2 coduri de discount simultan";
+        return t("checkout.discountMax");
       case "combination":
-        return "Poți folosi doar JOINTHECREW împreună cu un alt cod. Elimină codul existent sau folosește JOINTHECREW.";
+        return t("checkout.discountCombination");
       default:
         return t("checkout.discountInvalid");
     }
@@ -172,7 +172,7 @@ function CheckoutContent() {
 
     // Validează numele dacă se cere factură
     if (requestInvoice && !customerName.trim()) {
-      setNameError(t("checkout.nameError.required") || "Numele este obligatoriu pentru factură");
+      setNameError(t("checkout.nameError.required"));
       return;
     }
     setNameError("");
@@ -292,7 +292,7 @@ function CheckoutContent() {
       }
     } catch (error: any) {
       console.error("Checkout error:", error);
-      alert(error.message || "A apărut o eroare la procesarea plății. Te rugăm să încerci din nou.");
+      alert(error.message || t("checkout.error.payment"));
       setIsProcessing(false);
     }
   };
@@ -321,7 +321,7 @@ function CheckoutContent() {
               className="liquid-glass-button text-white px-6 py-3 rounded-xl font-semibold transition-all hover:scale-105 inline-block"
               style={{ fontFamily: "var(--font-roboto)" }}
             >
-              Continuă cumpărăturile
+              {t("checkout.success.continueShopping")}
             </Link>
           </div>
         </div>
@@ -421,7 +421,7 @@ function CheckoutContent() {
                       setEmailError("");
                     }
                   }}
-                  placeholder="exemplu@email.com"
+                  placeholder={t("contact.emailPlaceholder")}
                   required
                   className={`w-full px-4 py-3 rounded-xl liquid-glass-input text-white placeholder-gray-400 focus:outline-none focus:ring-2 ${
                     emailError ? "focus:ring-red-500 border-red-500" : "focus:ring-white/20"
@@ -446,7 +446,7 @@ function CheckoutContent() {
                       } else {
                         // Validează numele imediat când se bifează factura
                         if (!customerName.trim()) {
-                          setNameError(t("checkout.nameError.required") || "Numele este obligatoriu pentru factură");
+                          setNameError(t("checkout.nameError.required"));
                         }
                       }
                     }}
@@ -480,7 +480,7 @@ function CheckoutContent() {
                         setNameError("");
                       } else if (requestInvoice) {
                         // Dacă factura este bifată și numele este gol, arată eroarea
-                        setNameError(t("checkout.nameError.required") || "Numele este obligatoriu pentru factură");
+                        setNameError(t("checkout.nameError.required"));
                       }
                     }}
                     placeholder={t("checkout.customerNamePlaceholder")}

@@ -7,10 +7,6 @@ export const metadata: Metadata = {
   keywords: ["travel videography", "aerial travel", "cinematic travel", "drone travel footage", "travel cinematography", "aerial adventures"],
   alternates: {
     canonical: "https://zoomoutcrew.com/adventures",
-    languages: {
-      "en": "https://zoomoutcrew.com/adventures",
-      "ro": "https://zoomoutcrew.com/adventures",
-    },
   },
   openGraph: {
     title: "Adventures - Cinematic Travel Journal | Zoomout_crew",

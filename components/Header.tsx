@@ -40,27 +40,6 @@ function RollText({ children }: { children: string }) {
   );
 }
 
-function LanguageToggle({ className = "" }: { className?: string }) {
-  const { language, setLanguage } = useLanguage();
-  return (
-    <div className={`flex items-center rounded-full border border-line p-1 text-[11px] font-semibold tracking-[0.14em] ${className}`}>
-      {(["en", "ro"] as const).map((lang) => (
-        <button
-          key={lang}
-          type="button"
-          onClick={() => setLanguage(lang)}
-          aria-pressed={language === lang}
-          className={`rounded-full px-2.5 py-1.5 uppercase transition-colors duration-300 ${
-            language === lang ? "bg-paper text-ink" : "text-mute hover:text-paper"
-          }`}
-        >
-          {lang}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function CurrencyToggle({ className = "" }: { className?: string }) {
   const { currency, setCurrency } = useCurrency();
   return (
@@ -179,7 +158,6 @@ export default function Header() {
           </nav>
 
           <div className="flex items-center gap-2 md:gap-3">
-            <LanguageToggle className="hidden md:flex" />
             {showCurrency && <CurrencyToggle className="hidden md:flex" />}
             {cartButton}
             <Link href="/contact" className="btn-primary btn-sm hidden md:inline-flex">
@@ -236,8 +214,7 @@ export default function Header() {
                 transition={{ duration: 0.8, ease: EASE, delay: 0.55 }}
                 className="mt-12 space-y-6 border-t border-line pt-6"
               >
-                <div className="flex items-center gap-3">
-                  <LanguageToggle />
+                <div className="flex">
                   <CurrencyToggle />
                 </div>
                 <a href="mailto:contact@zoomoutcrew.com" className="block text-lg text-paper-dim">

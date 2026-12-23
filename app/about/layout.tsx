@@ -7,10 +7,6 @@ export const metadata: Metadata = {
   keywords: ["about zoomout crew", "video production team cluj", "videographers cluj", "drone cinematography", "content creators cluj"],
   alternates: {
     canonical: "https://zoomoutcrew.com/about",
-    languages: {
-      "en": "https://zoomoutcrew.com/about",
-      "ro": "https://zoomoutcrew.com/about",
-    },
   },
   openGraph: {
     title: "About Us - Video Production Crew from Cluj | Zoomout_crew",

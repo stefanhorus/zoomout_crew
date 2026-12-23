@@ -35,11 +35,9 @@ function CheckoutSuccessContent() {
     }
   }, [sessionId, isFree]);
 
-  const formatPrice = (amount: number) => {
-    return new Intl.NumberFormat("ro-RO", {
-      style: "currency",
-      currency: "RON",
-    }).format(amount / 100); // Stripe returnează în cenți
+  // În valuta în care s-a plătit; Stripe returnează suma în cenți
+  const formatPrice = (amount: number, currency: string) => {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount / 100);
   };
 
   return (
@@ -47,7 +45,7 @@ function CheckoutSuccessContent() {
       {loading ? (
         <div className="py-12">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
-          <p className="text-gray-300">Se încarcă...</p>
+          <p className="text-gray-300">Loading...</p>
         </div>
       ) : (
         <>
@@ -86,7 +84,7 @@ function CheckoutSuccessContent() {
                 <div className="flex justify-between">
                   <span className="text-gray-400">{t("checkout.success.total")}</span>
                   <span className="text-white font-semibold">
-                    {isFree ? "0.00 RON" : formatPrice(session.amount_total)}
+                    {isFree ? "0.00 RON" : formatPrice(session.amount_total, session.currency ?? "ron")}
                   </span>
                 </div>
                 {isFree && (
@@ -151,7 +149,7 @@ export default function CheckoutSuccess() {
             <div className="liquid-glass-strong rounded-2xl p-6 md:p-8 text-center backdrop-blur-md">
               <div className="py-12">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
-                <p className="text-gray-300">Se încarcă...</p>
+                <p className="text-gray-300">Loading...</p>
               </div>
             </div>
           }

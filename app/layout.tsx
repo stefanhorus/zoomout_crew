@@ -5,7 +5,6 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ConditionalAnalytics from "@/components/ConditionalAnalytics";
 import { CartProvider } from "@/contexts/CartContext";
-import { LanguageProvider } from "@/contexts/LanguageContext";
 import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import { Metadata } from "next";
 import StructuredData from "@/components/StructuredData";
@@ -59,18 +58,14 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: "https://zoomoutcrew.com",
-    languages: {
-      "en": "https://zoomoutcrew.com",
-      "ro": "https://zoomoutcrew.com",
-    },
   },
   openGraph: {
     type: "website",
     locale: "en_US",
     url: "https://zoomoutcrew.com",
     siteName: "Zoomout_crew",
-    title: "Zoomout_crew - Producție Video & Filmări cu Dronă Cluj",
-    description: "Producție video în Cluj-Napoca: reclame, conținut pentru social media, aftermovie-uri, videoclipuri muzicale, filmări cu drona și post-producție. Plus LUTs, preseturi Lightroom și asset-uri de editare video.",
+    title: "Zoomout_crew - Video Production & Drone Filming Cluj",
+    description: "Video production in Cluj-Napoca: commercials, social media content, aftermovies, music videos, drone footage and post-production. Plus LUTs, Lightroom presets and video editing assets.",
     images: [
       {
         url: "https://zoomoutcrew.com/assets/logo.png",
@@ -119,31 +114,25 @@ export default function RootLayout({
         <link rel="preconnect" href="https://vz-b2ef903c-299.b-cdn.net" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://image.mux.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://stream.mux.com" />
-        {/* hreflang tags pentru SEO multilingv */}
-        <link rel="alternate" hrefLang="en" href="https://zoomoutcrew.com" />
-        <link rel="alternate" hrefLang="ro" href="https://zoomoutcrew.com" />
-        <link rel="alternate" hrefLang="x-default" href="https://zoomoutcrew.com" />
         {/* Organization Structured Data */}
         <StructuredData type="Organization" data={{}} />
         {/* LocalBusiness Structured Data for SEO */}
         <StructuredData type="LocalBusiness" data={{}} />
       </head>
       <body className={`${display.variable} ${body.variable} ${serif.variable} flex min-h-screen flex-col text-paper antialiased`}>
-        <LanguageProvider>
-          <CurrencyProvider>
-            <CartProvider>
-              <MotionProvider>
-                <SmoothScroll>
-                  <Preloader />
-                  <Header />
-                  <main className="flex-1">{children}</main>
-                  <Footer />
-                  <CursorLabel />
-                </SmoothScroll>
-              </MotionProvider>
-            </CartProvider>
-          </CurrencyProvider>
-        </LanguageProvider>
+        <CurrencyProvider>
+          <CartProvider>
+            <MotionProvider>
+              <SmoothScroll>
+                <Preloader />
+                <Header />
+                <main className="flex-1">{children}</main>
+                <Footer />
+                <CursorLabel />
+              </SmoothScroll>
+            </MotionProvider>
+          </CartProvider>
+        </CurrencyProvider>
         <div className="grain" aria-hidden />
         <ConditionalAnalytics />
       </body>

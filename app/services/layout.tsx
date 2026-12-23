@@ -16,14 +16,10 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: "https://zoomoutcrew.com/services",
-    languages: {
-      "en": "https://zoomoutcrew.com/services",
-      "ro": "https://zoomoutcrew.com/services",
-    },
   },
   openGraph: {
-    title: "Servicii Producție Video & Filmări cu Dronă Cluj | Zoomout_crew",
-    description: "Reclame, conținut social media, aftermovie-uri, videoclipuri muzicale, filmări cu drona și post-producție în Cluj-Napoca.",
+    title: "Video Production & Drone Filming Services Cluj | Zoomout_crew",
+    description: "Commercials, social media content, aftermovies, music videos, drone footage and post-production in Cluj-Napoca.",
     url: "https://zoomoutcrew.com/services",
   },
 };

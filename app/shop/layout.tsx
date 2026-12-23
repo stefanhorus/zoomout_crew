@@ -17,14 +17,10 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: "https://zoomoutcrew.com/shop",
-    languages: {
-      "en": "https://zoomoutcrew.com/shop",
-      "ro": "https://zoomoutcrew.com/shop",
-    },
   },
   openGraph: {
     title: "LUTs Video & Editing Assets | Shop - Professional Color Grading Tools | Zoomout_crew",
-    description: "Cumpără LUTs video profesionale, preseturi Lightroom, efecte sonore, tranziții și asset-uri de editare video. 64+ LUTs cinematice, 50 preseturi Lightroom, 134 efecte sonore.",
+    description: "Professional video LUTs, Lightroom presets, sound effects, transitions and video editing assets. 64+ cinematic LUTs, 50 Lightroom presets, 134 sound effects.",
     url: "https://zoomoutcrew.com/shop",
   },
 };

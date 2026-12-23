@@ -1,54 +1,13 @@
-"use client";
+import { translations } from "./translations";
 
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { translations, type Language } from "./translations";
+// Site-ul e doar în engleză din 23 dec 2026 (cererea userului): fără butonul EN/RO și fără limba ținută minte în browser.
+// Varianta bilingvă, cu toate textele în română, e în istoricul git, la commit-ul 916313c.
+const language = "en";
 
-interface LanguageContextType {
-  language: Language;
-  setLanguage: (lang: Language) => void;
-  t: (key: string) => string;
-}
+const t = (key: string): string => translations[language][key] || key;
 
-const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
-
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>("en");
-
-  // Load language from localStorage on mount
-  useEffect(() => {
-    const savedLanguage = localStorage.getItem("language") as Language;
-    if (savedLanguage && (savedLanguage === "en" || savedLanguage === "ro")) {
-      setLanguageState(savedLanguage);
-    }
-  }, []);
-
-  // Atributul lang al paginii urmează limba aleasă (accesibilitate, SEO)
-  useEffect(() => {
-    document.documentElement.lang = language;
-  }, [language]);
-
-  // Save language to localStorage when it changes
-  const setLanguage = (lang: Language) => {
-    setLanguageState(lang);
-    localStorage.setItem("language", lang);
-  };
-
-  const t = (key: string): string => {
-    return translations[language][key] || key;
-  };
-
-  return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
-      {children}
-    </LanguageContext.Provider>
-  );
-}
+const value = { language, t } as const;
 
 export function useLanguage() {
-  const context = useContext(LanguageContext);
-  if (context === undefined) {
-    throw new Error("useLanguage must be used within a LanguageProvider");
-  }
-  return context;
+  return value;
 }
-

@@ -7,10 +7,6 @@ export const metadata: Metadata = {
   keywords: ["video production portfolio", "commercial videography", "event aftermovies", "music videos", "social media content", "drone videography projects", "aerial footage", "real estate videography"],
   alternates: {
     canonical: "https://zoomoutcrew.com/portfolio",
-    languages: {
-      "en": "https://zoomoutcrew.com/portfolio",
-      "ro": "https://zoomoutcrew.com/portfolio",
-    },
   },
   openGraph: {
     title: "Portfolio - Video Production Projects | Zoomout_crew",

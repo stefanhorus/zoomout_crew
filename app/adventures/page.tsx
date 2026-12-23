@@ -139,7 +139,7 @@ const adventures: Adventure[] = [
 ];
 
 export default function Adventures() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<AdventureCategory>("all");
   const [selectedAdventure, setSelectedAdventure] = useState<Adventure | null>(null);
   const [loadedImages, setLoadedImages] = useState<Set<number>>(new Set());
@@ -167,8 +167,7 @@ export default function Adventures() {
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    const locale = language === "ro" ? "ro-RO" : "en-US";
-    return date.toLocaleDateString(locale, { year: "numeric", month: "long" });
+    return date.toLocaleDateString("en-US", { year: "numeric", month: "long" });
   };
 
   // Reset image index when adventure changes
@@ -349,7 +348,6 @@ export default function Adventures() {
             style={{ fontFamily: "var(--font-playfair)" }}
           >
             <Typewriter
-              key={language}
               words={[t("adventures.title")]}
               loop={false}
               cursor
