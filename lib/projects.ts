@@ -232,6 +232,18 @@ const ALL_PROJECTS: Project[] = [
     featured: true,
   },
   {
+    id: 22,
+    slug: "on-the-block",
+    key: "portfolio.project22", // on the block, cluj: reel-ul aniversării de 10 ani, 11 dec 2026 (al patrulea cont Mux)
+    categories: ["events"],
+    // logo-ul alb e scos din două afișe @ontheblock_: globul din cel de 29.10 (instagram.com/p/DeMfslSIHtd), literele din
+    // cel de 27.02 (instagram.com/p/DUV_S4rjLv5). Marginile zimțate ale literelor fac parte din logo
+    overlayLogo: withBasePath("/assets/brands/white/ontheblock.png"),
+    // exportul userului, projects/Reels/ON THE BLOCK_V3.mp4 (28,8 s). Coperta: băiatul cu ochelari care arată spre cameră
+    // (16.3). Hover-ul, 12.7-16.7: publicul sub lumina albă, mâinile, sala în roșu și, la final, băiatul de pe copertă
+    videos: [{ playbackId: "hw4S6TzM6xz6VMcDaf7tznGimzEWELvfaMSCvxru2tA", thumbTime: 16.3, previewStart: 12.7 }],
+  },
+  {
     id: 1,
     slug: "casa-numaa",
     key: "portfolio.project5", // casa numaa

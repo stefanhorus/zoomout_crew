@@ -133,6 +133,8 @@ const baseTranslations: Record<Language, Record<string, string>> = {
     "portfolio.project20.description": "We filmed the Barbaro x Risqué night at Ministry of Sound in London: a recap reel of the night, a reel that follows Nico Ramírez from his arrival to the decks, and his full DJ set, almost an hour long.",
     "portfolio.project21.title": "Plan B - Cluj",
     "portfolio.project21.description": "A Friday night at Plan B in Cluj, filmed in one night: the DJ, the lights and the dancefloor, cut on the beat into a reel ready the next day.",
+    "portfolio.project22.title": "On The Block - 10 Years Anniversary, Cluj",
+    "portfolio.project22.description": "We filmed the Cluj night of On The Block's 10-year anniversary: a fast reel with chrome titles, flash frames, the DJs and the crowd, ending with their logo spinning in 3D above the dancefloor.",
 
     // Services page
     "services.title": "Services",
@@ -425,6 +427,8 @@ const baseTranslations: Record<Language, Record<string, string>> = {
     "portfolio.project20.description": "Am filmat seara Barbaro x Risqué de la Ministry of Sound din Londra: un reel cu atmosfera serii, unul în care îl urmărim pe Nico Ramírez de la sosire până la pult și set-ul lui complet, de aproape o oră.",
     "portfolio.project21.title": "Plan B - Cluj",
     "portfolio.project21.description": "O seară de vineri la Plan B în Cluj, filmată într-o singură noapte: DJ-ul, luminile și ringul de dans, montate pe ritm într-un reel gata a doua zi.",
+    "portfolio.project22.title": "On The Block - Aniversarea de 10 ani, Cluj",
+    "portfolio.project22.description": "Am filmat seara din Cluj de la aniversarea de 10 ani On The Block: un reel rapid, cu titluri cromate, flash-uri, DJ-ii și publicul, care se încheie cu logo-ul lor rotindu-se în 3D deasupra ringului de dans.",
 
     // Services page
     "services.title": "Servicii",
