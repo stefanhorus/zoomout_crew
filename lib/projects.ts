@@ -240,8 +240,9 @@ const ALL_PROJECTS: Project[] = [
     // cel de 27.02 (instagram.com/p/DUV_S4rjLv5). Marginile zimțate ale literelor fac parte din logo
     overlayLogo: withBasePath("/assets/brands/white/ontheblock.png"),
     // exportul userului, projects/Reels/ON THE BLOCK_V3.mp4 (28,8 s). Coperta: băiatul cu ochelari care arată spre cameră
-    // (16.3). Hover-ul, 12.7-16.7: publicul sub lumina albă, mâinile, sala în roșu și, la final, băiatul de pe copertă
-    videos: [{ playbackId: "hw4S6TzM6xz6VMcDaf7tznGimzEWELvfaMSCvxru2tA", thumbTime: 16.3, previewStart: 12.7 }],
+    // (16.3). Hover-ul, 15.5-19.5: sala în roșu, băiatul de pe copertă, fata roșcată (cerută de user), cuplul în roșu și
+    // publicul în albastru. După 19.5 vin mai multe flash-uri albe
+    videos: [{ playbackId: "hw4S6TzM6xz6VMcDaf7tznGimzEWELvfaMSCvxru2tA", thumbTime: 16.3, previewStart: 15.5 }],
   },
   {
     id: 1,
