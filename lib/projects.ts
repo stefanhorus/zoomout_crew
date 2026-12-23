@@ -56,7 +56,8 @@ export interface Project {
 }
 
 // Ordinea de aici e ordinea de pe site: Portfolio, secțiunea de pe homepage, linkurile anterior/următor și sitemap.
-// Primele 11, până la Panoramic 360 inclusiv, sunt puse de user (23 dec 2026); restul au rămas ca înainte.
+// Primele 11, până la Panoramic 360 inclusiv, sunt puse de user (23 dec 2026); restul au rămas ca înainte, doar că
+// Geo$anu și CJ's și-au schimbat locurile între ele, tot la cererea lui.
 const ALL_PROJECTS: Project[] = [
   {
     id: 22,
@@ -227,15 +228,13 @@ const ALL_PROJECTS: Project[] = [
     featured: true,
   },
   {
-    id: 16,
-    slug: "cjs-efort",
-    key: "portfolio.project16", // cj's - efort
+    id: 19,
+    slug: "geosanu-prrizzaa",
+    key: "portfolio.project19", // geo$anu - prrizzaa (clipul e în al doilea cont Mux)
     categories: ["music-videos"],
-    // Cadrul de la 0:13 din short-ul vertical al piesei (pe acoperiș, în hanoracul albastru); thumbnail-ul de pe
-    // YouTube are titlul scris mare, care în cardul vertical apărea tăiat
-    cover: withBasePath("/assets/photos/cjs-efort.jpg"),
-    // bucla de hover: scena de pe acoperiș din short (0:12.05-0:15.83), între două tranziții
-    videos: [{ youtubeId: "pA2Szfcner0", landscape: true, preview: "cjs-efort" }],
+    cover: withBasePath("/assets/photos/geosanu-prrizzaa.jpg"), // thumbnail-ul oficial al piesei
+    videos: [{ playbackId: "hpB027Kl8fPmSbVKoMSMw7u01qfilw1xxJNr1WPwPyt02M", thumbTime: 148, landscape: true, preview: "geosanu-prrizzaa" }],
+    featured: true,
   },
   {
     id: 17,
@@ -248,13 +247,15 @@ const ALL_PROJECTS: Project[] = [
     videos: [{ youtubeId: "w64x8lvIiP8", landscape: true, preview: "rone-damasc-adevar" }],
   },
   {
-    id: 19,
-    slug: "geosanu-prrizzaa",
-    key: "portfolio.project19", // geo$anu - prrizzaa (clipul e în al doilea cont Mux)
+    id: 16,
+    slug: "cjs-efort",
+    key: "portfolio.project16", // cj's - efort
     categories: ["music-videos"],
-    cover: withBasePath("/assets/photos/geosanu-prrizzaa.jpg"), // thumbnail-ul oficial al piesei
-    videos: [{ playbackId: "hpB027Kl8fPmSbVKoMSMw7u01qfilw1xxJNr1WPwPyt02M", thumbTime: 148, landscape: true, preview: "geosanu-prrizzaa" }],
-    featured: true,
+    // Cadrul de la 0:13 din short-ul vertical al piesei (pe acoperiș, în hanoracul albastru); thumbnail-ul de pe
+    // YouTube are titlul scris mare, care în cardul vertical apărea tăiat
+    cover: withBasePath("/assets/photos/cjs-efort.jpg"),
+    // bucla de hover: scena de pe acoperiș din short (0:12.05-0:15.83), între două tranziții
+    videos: [{ youtubeId: "pA2Szfcner0", landscape: true, preview: "cjs-efort" }],
   },
   {
     id: 1,
