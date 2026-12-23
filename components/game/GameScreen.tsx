@@ -82,6 +82,7 @@ export function GameScreen() {
       setHint({ id, text: t(key) });
       later(() => setHint((now) => (now?.id === id ? null : now)), ms);
     };
+    let learning = false; // arătăm cum se zboară; dispare imediat ce drona pornește
     const flash = (text: string) => {
       const id = ++serial;
       setBonus({ id, text });
@@ -109,7 +110,13 @@ export function GameScreen() {
             }
             if (next === "finale") setHint(null);
           },
-          frame: (state) => hud.current?.update(state),
+          frame: (state) => {
+            hud.current?.update(state);
+            if (learning && state.speed > 9) {
+              learning = false;
+              setHint(null);
+            }
+          },
           shot: (shot) => {
             setHint(null);
             setShots((list) => [...list, shot]);
@@ -125,6 +132,7 @@ export function GameScreen() {
           hint: (kind) => {
             if (kind === "lens" || kind === "gate") return;
             const byTouch = touchRef.current && (kind === "fly" || kind === "turn");
+            learning = kind === "fly";
             say(`game.hint.${kind}${byTouch ? ".touch" : ""}`, HINT_TIME[kind] ?? 4000);
           },
           end: (run) => {
