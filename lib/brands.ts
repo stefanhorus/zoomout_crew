@@ -3,10 +3,13 @@ import { withBasePath } from "@/lib/base-path";
 // Brandurile cu care am lucrat (banda de logo-uri)
 export const BRANDS = [
   { name: "Rotaract", logo: withBasePath("/assets/brands/rotaract.png") },
+  { name: "On The Block", logo: withBasePath("/assets/brands/white/ontheblock.png") },
   { name: "Big Belly", logo: withBasePath("/assets/brands/bigbelly.png") },
   { name: "Casa Numaa", logo: withBasePath("/assets/brands/casanumaa.png") },
+  { name: "Plan B", logo: withBasePath("/assets/brands/white/planb.png") },
   { name: "Panoramic 360", logo: withBasePath("/assets/brands/panoramic360.jpg") },
   { name: "Multiverse", logo: withBasePath("/assets/brands/multiverse.png") },
+  { name: "Utopic", logo: withBasePath("/assets/brands/white/utopic.png") },
   { name: "Aer Lounge", logo: withBasePath("/assets/brands/aerlounge.png") },
   { name: "Visual Delights", logo: withBasePath("/assets/brands/visualdelights.png") },
   { name: "Bacademia", logo: withBasePath("/assets/brands/bacademia.png") },
