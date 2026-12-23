@@ -68,6 +68,17 @@ export class Solids {
     }
     return top;
   }
+  // Cel mai jos tavan de deasupra unui punct (poduri, pasarele), ca drona să nu urce în el
+  roofAt(x: number, z: number, margin: number, aboveY: number) {
+    let roof = 1e9;
+    for (const s of this.near(x, z)) {
+      if (s.y0 < aboveY || s.y0 > roof || !s.hd) continue;
+      const dx = x - s.x;
+      const dz = z - s.z;
+      if (Math.abs(dx * s.cos - dz * s.sin) < s.hw + margin && Math.abs(dx * s.sin + dz * s.cos) < s.hd + margin) roof = s.y0;
+    }
+    return roof;
+  }
   // E ceva între două puncte? (ca un subiect ascuns după o clădire să nu poată fi filmat)
   blocked(ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
     const length = Math.hypot(bx - ax, by - ay, bz - az);

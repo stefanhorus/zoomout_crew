@@ -15,7 +15,7 @@ const load = (src: string) =>
     image.src = src;
   });
 
-export async function shareShots(result: RunResult, name: (id: ShotId) => string): Promise<"shared" | "saved" | "failed"> {
+export async function shareShots(result: RunResult, name: (id: ShotId) => string, place: string): Promise<"shared" | "saved" | "failed"> {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -63,10 +63,11 @@ export async function shareShots(result: RunResult, name: (id: ShotId) => string
   text("One golden hour.", pad, 402, font(500, 104, display, "italic"), "#f2eee6", "left", -5);
 
   text(result.score.toLocaleString("en-US"), pad, 560, font(600, 120), "#ff4a2b", "left", -6);
-  text(`${result.rank}, ${result.shots.length}/${result.total} shots`, pad, 612, font(500, 32), "#c7c2b8");
+  const cuts = result.directed ? `, ${result.directed} director's cut${result.directed === 1 ? "" : "s"}` : "";
+  text(`${place}: ${result.taken}/${result.total} shots${cuts}`, pad, 612, font(500, 32), "#c7c2b8");
 
   // planșa: două coloane, la mărimea care încape
-  const shots = result.shots.slice(0, 8);
+  const shots = [...result.shots].sort((a, b) => Number(b.listed) - Number(a.listed)).slice(0, 8);
   const gap = 18;
   const cols = shots.length < 3 ? 1 : 2;
   const rows = Math.ceil(shots.length / cols);
@@ -94,7 +95,7 @@ export async function shareShots(result: RunResult, name: (id: ShotId) => string
     ctx.fillRect(x, y + h - 90, w, 90);
     ctx.restore();
     text(name(shots[i].id), x + 20, y + h - 20, font(600, 26));
-    text(String(shots[i].points), x + w - 20, y + h - 20, font(600, 26), "#c7c2b8", "right");
+    text(String(shots[i].points), x + w - 20, y + h - 20, font(600, 26), shots[i].directed ? "#ffb469" : "#c7c2b8", "right");
   });
   text("zoomoutcrew.com/game", pad, H - 72, font(600, 38), "#f2eee6", "left", -1);
   text("Beat it?", W - pad, H - 72, font(500, 38, display, "italic"), "#ff4a2b", "right");

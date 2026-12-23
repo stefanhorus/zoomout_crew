@@ -1,15 +1,17 @@
 import * as THREE from "three";
 import { Builder, LEAVES } from "./builder";
-import { Scenes } from "./scenes";
-import { buildCity, type City, type Tree } from "./city";
+import { buildScenes } from "./scenes";
+import { buildCity, type City } from "./city";
+import type { Tree } from "./city-kit";
 import { applyDaylight, type Daylight } from "./daylight";
 import { groundMesh, lensLines, noiseTexture, paintLight, paintMap } from "./ground";
-import { SHORE, WATER_Y, angleOf, polar } from "./layout";
+import { SHORE, WATER_Y, angleOf, place, polar } from "./layout";
 import { TAU, clamp, fbm, smooth } from "./math";
 import {
   GROUND_FRAGMENT, GROUND_VERTEX, HILL_FRAGMENT, HILL_VERTEX, LAMP_FRAGMENT, LAMP_VERTEX, SKY_FRAGMENT, WATER_FRAGMENT, WATER_VERTEX,
   createUniforms, litMaterial,
 } from "./shaders";
+import type { Stage } from "./stage";
 
 // Lumea: cerul, dealurile, lacul, insula și orașul, plus umbra soarelui (o singură hartă de umbre pentru toată insula)
 
@@ -25,7 +27,7 @@ export class World {
   readonly u = createUniforms();
   readonly city: City;
   readonly lit = litMaterial(this.u);
-  readonly scenes: Scenes;
+  readonly scenes: Stage;
   daylight: Daylight = { elevation: 14, exposure: 1 };
   private shadowCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 60, 1500);
   private shadowTarget: THREE.WebGLRenderTarget;
@@ -38,7 +40,10 @@ export class World {
   constructor(quality: WorldQuality) {
     const { scene, u } = this;
     this.city = buildCity();
-    this.scenes = new Scenes(this.city, u, this.lit); // pune decorurile lui în același model cu orașul
+    this.scenes = buildScenes(this.city, u, this.lit); // pune decorurile scenelor în același model cu orașul
+    u.uBay.value = Number(place === "west");
+    u.uSnow.value = Number(place === "cluj");
+    if (place === "west") u.uRock.value.set(0.42, 0.17, 0.08);
     u.uNoise.value = noiseTexture();
     u.uMap.value = paintMap(quality.map, this.city);
     u.uLight.value = paintLight(640, this.city);
@@ -50,13 +55,16 @@ export class World {
     water.position.y = WATER_Y;
     const ground = new THREE.Mesh(groundMesh(), new THREE.ShaderMaterial({ uniforms: u, vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT }));
     ground.layers.enable(CASTS);
-    const city = new THREE.Mesh(this.city.builder.build(), this.lit);
-    city.layers.enable(CASTS);
+    for (const g of this.city.builder.chunks(120)) {
+      const part = new THREE.Mesh(g, this.lit);
+      part.layers.enable(CASTS);
+      scene.add(part);
+    }
     this.lens = new THREE.Mesh(lensLines(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, opacity: 0, side: THREE.DoubleSide }));
     this.lens.renderOrder = 20;
     this.lens.visible = false;
     for (const mesh of [this.sky, hills, water, ground, this.lens]) mesh.frustumCulled = false;
-    scene.add(this.sky, hills, water, ground, city, this.lens);
+    scene.add(this.sky, hills, water, ground, this.lens);
     this.plantTrees(this.city.trees);
     scene.add(this.points(this.city.lamps.build()), this.scenes.group);
     for (const o of this.scenes.casts) o.traverse((c) => c.layers.enable(CASTS));
@@ -94,15 +102,48 @@ export class World {
     leaf.crown(0, 3.5, 0, 1.75, 0, 1.08);
     leaf.crown(1.0, 2.8, 0.55, 1.2, 0.1, 0.95, 7, 5);
     leaf.crown(-0.85, 2.75, -0.6, 1.1, 0.12, 0.95, 7, 5);
-    const shapes = { fir: fir.build(), leaf: leaf.build() };
-    const firs = ["#35503c", "#3f5a3a", "#2f4b39", "#4a6140"];
-    const leaves = ["#6c7a3e", "#7d8443", "#5f7239", "#8b8742", "#6f7d45", "#77843f", "#a8853a", "#b87838"];
+    const palm = new Builder();
+    for (let i = 0; i < 5; i++) palm.bar([Math.sin(i * 0.22) * 0.5, i * 1.5, 0], [Math.sin((i + 1) * 0.22) * 0.5, (i + 1) * 1.5, 0], 0.27 - i * 0.026, { c: i % 2 ? "#9a7a55" : "#8a6b49" }, 6, 0.25 - i * 0.026);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU;
+      const at = (k: number, w: number): [number, number, number] => {
+        const d = 0.2 + k * 2.6;
+        const y = 7.6 + Math.sin(k * 2.2) * 0.75 - k * k * 1.9 * (i % 2 ? 1 : 0.72);
+        return [0.42 + Math.cos(a) * d - Math.sin(a) * w, y - Math.abs(w) * 0.35, Math.sin(a) * d + Math.cos(a) * w];
+      };
+      for (let k = 0; k < 4; k++) {
+        const [k0, k1] = [k / 4, (k + 1) / 4];
+        const w = (q: number) => 0.46 * Math.sin(Math.min(1, q * 1.25 + 0.12) * Math.PI) + 0.03;
+        for (const s of [1, -1]) {
+          const q = [at(k0, 0), at(k0, w(k0) * s), at(k1, w(k1) * s), at(k1, 0)] as const;
+          palm.quad(q[0], q[1], q[2], q[3], { c: "#ffffff", kind: LEAVES, dark: 0.08 + k * 0.05 });
+          palm.quad(q[3], q[2], q[1], q[0], { c: "#ffffff", kind: LEAVES, dark: 0.34 });
+        }
+      }
+    }
+    palm.ball(0.42, 7.3, 0, 0.34, { c: "#8a5a2c" }, 6, 4);
+    const cactus = new Builder();
+    const flesh = { c: "#ffffff", kind: LEAVES, dark: 0.12 };
+    cactus.cyl(0, 0, 0, 0.42, 4, flesh, 7, 0.84);
+    cactus.ball(0, 4, 0, 0.36, flesh, 7, 4);
+    for (const [s, y, h] of [[1, 1.7, 1.7], [-1, 1.2, 1.4]]) {
+      cactus.bar([0, y, 0], [0, y + 0.12, s * 0.95], 0.24, flesh, 6);
+      cactus.bar([0, y + 0.1, s * 0.95], [0, y + h, s * 1], 0.24, flesh, 6);
+      cactus.ball(0, y + h, s * 1, 0.22, flesh, 6, 4);
+    }
+    const shapes = { fir: fir.build(), leaf: leaf.build(), palm: palm.build(), cactus: cactus.build() };
+    const palettes = {
+      fir: ["#35503c", "#3f5a3a", "#2f4b39", "#4a6140"],
+      leaf: place === "london" ? ["#5f7d42", "#6d8a48", "#557040", "#7c9050", "#66804a", "#8a9450", "#b08a3e"] : place === "west" ? ["#8a8f58", "#9a9760", "#7d8450", "#a58f5a"] : ["#6c7a3e", "#7d8443", "#5f7239", "#8b8742", "#6f7d45", "#77843f", "#a8853a", "#b87838"],
+      palm: ["#5f8a48", "#6e9450", "#547c42", "#7d9650"],
+      cactus: ["#5f8a50", "#6b8f55", "#527a48", "#7a9458"],
+    };
     const material = litMaterial(this.u, { SWAY: "" });
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     // pe sectoare, ca ce nu se vede să nu fie desenat
-    for (const kind of ["fir", "leaf"] as const) {
+    for (const kind of ["fir", "leaf", "palm", "cactus"] as const) {
       const sectors = new Map<number, Tree[]>();
       for (const t of trees) {
         if (t.kind !== kind) continue;
@@ -116,7 +157,7 @@ export class World {
           q.setFromAxisAngle(up, t.tint * TAU * 5);
           m.compose(new THREE.Vector3(t.x, t.y - 0.1, t.z), q, new THREE.Vector3(t.size, t.size * (0.9 + (t.tint * 7) % 0.3), t.size));
           mesh.setMatrixAt(i, m);
-          const palette = kind === "fir" ? firs : leaves;
+          const palette = palettes[kind];
           mesh.setColorAt(i, new THREE.Color(palette[Math.floor(((t.tint * 13) % 1) * palette.length)]));
         });
         mesh.computeBoundingSphere();
@@ -189,19 +230,23 @@ export class World {
     [u.uShadow.value, u.uNear.value] = maps;
   }
 
+  private materials = new Set<THREE.Material>();
+  // Eliberează modelele, hărțile și umbrele; materialele, separat, cu release()
   dispose() {
-    const materials = new Set<THREE.Material>();
     this.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       mesh.geometry?.dispose();
-      if (mesh.material) for (const m of [mesh.material].flat()) materials.add(m);
+      if (mesh.material) for (const m of [mesh.material].flat()) this.materials.add(m);
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
     });
-    materials.forEach((m) => m.dispose());
-    this.shadowMat.dispose();
+    this.materials.add(this.shadowMat);
     this.shadowTarget.dispose();
     this.nearTarget.dispose();
-    for (const t of [this.u.uNoise, this.u.uMap, this.u.uLight, this.u.uShadow]) t.value?.dispose();
+    for (const t of [this.u.uNoise, this.u.uMap, this.u.uLight, this.u.uShadow, this.u.uNear]) t.value?.dispose();
+  }
+  release() {
+    this.materials.forEach((m) => m.dispose());
+    this.materials.clear();
   }
 }
 
@@ -223,7 +268,9 @@ function hillStrips() {
       const z = Math.sin(a) * l.f + n * 7;
       const deg = ((i % seg) / seg) * 360;
       const west = 1 - 0.72 * (1 - smooth(6, 34, Math.abs(deg - 180)));
-      return l.h * west * (0.25 + 1.1 * fbm(x + 20, z + 20, 5));
+      const k = fbm(x + 20, z + 20, 5);
+      if (place === "west") return l.h * west * (0.16 + 0.62 * smooth(0.43, 0.49, k) + 0.42 * smooth(0.56, 0.6, k)); // mese de piatră, cu vârful drept
+      return l.h * west * (0.25 + 1.1 * k) * (place === "london" ? 0.34 : 1);
     };
     for (let i = 0; i < seg; i++) {
       const p = polar((i / seg) * 360, l.r);

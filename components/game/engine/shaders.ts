@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CANAL, CANAL_AXIS, EYE_H, EYE_W, MAP_SIZE, SHORE, WATER_Y } from "./layout";
+import { BAY, CANAL, CANAL_AXIS, EYE_H, EYE_W, MAP_SIZE, SHORE, WATER_Y } from "./layout";
 
 // Toată lumea folosește aceeași lumină, scrisă aici o singură dată: soarele cu umbra lui, cerul, felinarele (o hartă
 // de lumini desenată pe pământ, ca să nu fie nevoie de sute de lumini reale) și ceața care ia culoarea cerului.
@@ -32,6 +32,9 @@ export function createUniforms() {
     uLight: { value: null as THREE.Texture | null },
     uMap: { value: null as THREE.Texture | null },
     uNoise: { value: null as THREE.Texture | null },
+    uBay: { value: 0 }, // golful din America
+    uSnow: { value: 1 },
+    uRock: { value: new THREE.Vector3(0.2, 0.165, 0.145) },
     uPx: { value: 1000 }, // pixeli pentru un obiect de 1 m aflat la 1 m, pentru punctele luminoase
   };
 }
@@ -160,7 +163,8 @@ void main() {
 `;
 
 // fx = (u, v, sămânță, tip). Tipuri: 0 simplu, 1 perete cu ferestre, 2 perete de sticlă, 3 lumină care se aprinde seara
-// (u = putere), 4 lumină mereu aprinsă (u = putere), 5 frunziș, 6 perete pictat roz (u, v în metri, sămânța = putere)
+// (u = putere), 4 lumină mereu aprinsă (u = putere), 5 frunziș, 6 perete pictat roz (u, v în metri, sămânța = putere),
+// 7 crom
 export const LIT_FRAGMENT = /* glsl */ `
 ${COMMON}
 varying vec3 vCol, vN, vW;
@@ -214,6 +218,14 @@ void main() {
     pink = mix(pink, vec3(1., .72, .95), smoothstep(.6, .74, m));
     albedo = pink * .4;
     emit = pink * vFx.z;
+  } else if (kind == 7) {
+    // crom: oglindește cerul, orizontul întunecat și luminile din jur
+    vec3 ref = reflect(-v, n);
+    vec3 sky = skyBase(normalize(vec3(ref.x, abs(ref.y) + .02, ref.z)));
+    float ground = smoothstep(.06, -.1, ref.y);
+    albedo = vec3(.04);
+    emit = mix(sky * 1.15, uGndAmb * .3, ground) * vCol + streetLight(vW) * .5;
+    emit += uSunCol * pw(max(dot(ref, uSunDir), 0.), 90.) * 1.6 * uShadowOn;
   } else {
     ao = 1. - vFx.x;
   }
@@ -234,6 +246,8 @@ void main() {
 export const GROUND_FRAGMENT = /* glsl */ `
 ${COMMON}
 varying vec3 vN, vW;
+uniform float uBay, uSnow;
+uniform vec3 uRock;
 float canal(vec2 p) {
   vec2 a = abs(p);
   float d = 1e5;
@@ -242,7 +256,7 @@ float canal(vec2 p) {
     float k = ${f((2 * EYE_H) / (EYE_W * EYE_W))} * a.x;
     d = abs(a.y - e) / sqrt(1. + k * k) - ${f(CANAL)};
   }
-  if (a.x > ${f(EYE_W - 6)}) d = min(d, a.y - ${f(CANAL_AXIS)});
+  if (a.x > ${f(EYE_W - 6)}) d = min(d, a.y - ${f(CANAL_AXIS)} - uBay * ${f(BAY)} * smoothstep(192., 240., -p.x));
   return d;
 }
 void main() {
@@ -259,8 +273,8 @@ void main() {
   float r = length(vW.xz);
   float north = smoothstep(.2, .45, vW.x / r + .34) * smoothstep(.5, .75, -vW.z / r);
   float rock = smoothstep(.8, .62, n.y) * hill;
-  albedo = mix(albedo, vec3(.2, .165, .145) * (.7 + fine * .6), rock);
-  float snow = smoothstep(16., 27., vW.y + (big - .5) * 16.) * smoothstep(.5, .68, n.y + (fine - .5) * .16) * north;
+  albedo = mix(albedo, uRock * (.7 + fine * .6), rock);
+  float snow = smoothstep(16., 27., vW.y + (big - .5) * 16.) * smoothstep(.5, .68, n.y + (fine - .5) * .16) * north * uSnow;
   albedo = mix(albedo, vec3(.7, .73, .79), snow);
   vec3 c = shade(albedo, n, vW, 1., 0.);
   // La final, luminile de pe pământ desenează ochiul

@@ -1,78 +1,96 @@
 import { Builder, GLASS, LIGHT, Lamps, NIGHT_LIGHT, WINDOWS, type Look } from "./builder";
+import { BIG_LENS, FLAT, STEEL, forEachLot, roofDetails, type City, type Footprint, type Site, type Tree } from "./city-kit";
+import { buildLondon } from "./city-london";
+import { buildWest, desertPlants } from "./city-west";
 import { Solids } from "./collide";
 import {
-  AVENUES, CANAL, CANAL_AXIS, EYE_H, EYE_W, IRIS, PUPIL, ROAD_CAR, ROAD_IN, ROAD_MID, ROAD_OUT, SHORE, SPOTS, WATER_Y,
-  bridgeHeight, canalEdge, eyeZ, groundHeight, inEye, isRoad, polar,
+  AVENUES, CANAL, CANAL_AXIS, EYE_H, EYE_W, HEADLANDS, IN_TOWN, IRIS, LETTER_HILL, PUPIL, ROAD_CAR, ROAD_IN, ROAD_MID, ROAD_OUT, SHORE, SPOTS, VIADUCT, WATER_Y,
+  axisHalf, bridgeHeight, canalEdge, eyeZ, groundHeight, isRoad, place, polar, type PlaceId,
 } from "./layout";
 import { DEG, TAU, fbm, noise, rng, type Rng } from "./math";
+
+export type { City } from "./city-kit";
 
 // Orașul: centrul din interiorul ochiului (blocuri și turnuri), cartierele de case din jur, canalul cu poduri,
 // promenada cu pontoanele-gradații și copacii. Scenele de filmat sunt în scenes.ts.
 
-export interface Tree {
-  x: number;
-  y: number;
-  z: number;
-  size: number;
-  kind: "fir" | "leaf";
-  tint: number;
-}
-export interface Footprint {
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  turn: number;
-}
-export interface City {
-  builder: Builder;
-  lamps: Lamps;
-  solids: Solids;
-  trees: Tree[];
-  footprints: Footprint[];
-}
-
 const PLASTER = ["#e6dbc9", "#dccfb8", "#efe6d6", "#d3c3aa", "#e2c6a2", "#cabca8", "#e8d8bc"];
 const HOUSE = ["#efe4d0", "#e6cda4", "#dadccb", "#dcc9b4", "#e3b592", "#c7d2d0", "#f0e8d8", "#dfc297"];
 const ROOF = ["#a85a3f", "#96503a", "#b56a4a", "#874d3d", "#ab6145", "#7a564a"];
-const FLAT = ["#6a645e", "#5b5650", "#77716a", "#4f4b48"];
-const STEEL = ["#4c5560", "#3f4852", "#5a6068", "#39424c"];
+
+// Locurile scenelor: aici nu se pun case, străzi sau copaci
+const KEEP: Record<PlaceId, Array<[number, number, number]>> = {
+  cluj: [
+    [SPOTS.rooftop.x, SPOTS.rooftop.z, 27],
+    [SPOTS.waterfall.x - 9, SPOTS.waterfall.z + 13, 37],
+    [SPOTS.ski.x, SPOTS.ski.z, 46],
+    [SPOTS.block.x, SPOTS.block.z, 38],
+    [SPOTS.fire.x, SPOTS.fire.z, 32],
+    [SPOTS.redroom.x, SPOTS.redroom.z, 24],
+    [SPOTS.chair.x, SPOTS.chair.z, 27],
+    [SPOTS.club.x, SPOTS.club.z, 36],
+    [SPOTS.truck.x, SPOTS.truck.z, 33],
+    [SPOTS.garden.x, SPOTS.garden.z, 40],
+    [IN_TOWN.interview.x, IN_TOWN.interview.z, 8],
+    [IN_TOWN.dinner.x, IN_TOWN.dinner.z, 10],
+    [IN_TOWN.opening.x, IN_TOWN.opening.z, 14],
+    [IN_TOWN.terrace.x, IN_TOWN.terrace.z, 18],
+    [IN_TOWN.hoodie.x, IN_TOWN.hoodie.z, 11],
+  ],
+  london: [
+    [SPOTS.track.x, SPOTS.track.z, 47],
+    [SPOTS.ministry.x, SPOTS.ministry.z, 36],
+    [SPOTS.arrival.x, SPOTS.arrival.z, 28],
+    [SPOTS.skates.x, SPOTS.skates.z, 34],
+    [-228, 0, 48],
+    [-203, 68, 16],
+    [-203, -68, 16],
+    ...Array.from({ length: 24 }, (_, i): [number, number, number] => {
+      const p = polar(4 + i * 3.7, VIADUCT);
+      return [p.x, p.z, 9];
+    }),
+  ],
+  west: [
+    [SPOTS.canyon.x, SPOTS.canyon.z, 40],
+    [SPOTS.route.x, SPOTS.route.z, 34],
+    [SPOTS.pool.x, SPOTS.pool.z, 34],
+    [LETTER_HILL.x, LETTER_HILL.z, 44],
+    [100, 0, 9], // interviul de pe Strip
+    [-228, 0, 70],
+    [HEADLANDS[0].x, HEADLANDS[0].z, 34],
+    [HEADLANDS[1].x, HEADLANDS[1].z, 34],
+  ],
+};
 
 export function buildCity(): City {
   const b = new Builder();
   const lamps = new Lamps();
   const solids = new Solids();
-  const trees: Tree[] = [];
-  const footprints: Footprint[] = [];
   const r = rng(360);
-  const taken: Array<[number, number, number]> = []; // locuri ocupate: x, z, rază
-
-  // Locurile scenelor rămân libere
-  const keep: Array<[number, number, number]> = [
-    [SPOTS.rooftop.x, SPOTS.rooftop.z, 27],
-    [SPOTS.waterfall.x - 9, SPOTS.waterfall.z + 13, 37],
-    [SPOTS.ski.x, SPOTS.ski.z, 46],
-    [SPOTS.canyon.x, SPOTS.canyon.z, 40],
-    [SPOTS.track.x, SPOTS.track.z, 47],
-    [SPOTS.club.x, SPOTS.club.z, 36],
-    [SPOTS.truck.x, SPOTS.truck.z, 33],
-    [SPOTS.garden.x, SPOTS.garden.z, 40],
-  ];
-  const free = (x: number, z: number, radius: number) =>
-    keep.every(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) > kr + radius) && taken.every(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) > tr + radius);
+  const taken: Site["taken"] = []; // locuri ocupate: x, z, rază
+  const keep = KEEP[place];
+  const site: Site = {
+    builder: b, lamps, solids, trees: [], footprints: [], paints: [], glows: [], r, taken,
+    free: (x, z, radius) =>
+      keep.every(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) > kr + radius) && taken.every(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) > tr + radius),
+  };
 
   embankment(b, lamps);
   bridges(b, lamps, solids);
   pupil(b, lamps, solids);
-  church(b, lamps, solids, footprints);
-  downtown(b, lamps, solids, footprints, r);
-  bigLens(b, lamps, solids);
-  houses(b, lamps, solids, footprints, r, free, taken);
+  if (place === "cluj") {
+    church(b, lamps, solids, site.footprints);
+    downtown(site);
+    houses(site);
+    bigLens(b, lamps, solids);
+  } else if (place === "london") buildLondon(site);
+  else buildWest(site);
   promenade(b, lamps);
   streetLamps(b, lamps);
   markings(b);
-  scatterTrees(trees, r, free, solids);
-  return { builder: b, lamps, solids, trees, footprints };
+  if (place === "west") desertPlants(site);
+  else scatterTrees(site);
+  return site;
 }
 
 const STONE: Look = { c: "#a89c8a", top: "#c3b8a5" };
@@ -120,8 +138,9 @@ export function canalLines() {
   for (let x = last[0] + 3; x <= SHORE; x += 6) tail.push([x, CANAL_AXIS]);
   tail.push([SHORE, CANAL_AXIS]);
   const head: Array<[number, number]> = [];
-  for (let x = first[0] - 3; x >= -SHORE; x -= 6) head.unshift([x, CANAL_AXIS]);
-  head.unshift([-SHORE, CANAL_AXIS]);
+  const mouth = Math.sqrt(SHORE ** 2 - axisHalf(-SHORE) ** 2);
+  for (let x = first[0] - 3; x >= -mouth; x -= place === "west" ? 3 : 6) head.unshift([x, axisHalf(x)]);
+  head.unshift([-mouth, axisHalf(-mouth)]);
   return { outer: [...head, ...outer, ...tail], inner };
 }
 
@@ -154,6 +173,7 @@ function bridges(b: Builder, lamps: Lamps, solids: Solids) {
       const mid = polar(deg + 0.125, radius);
       const ax = Math.abs(mid.x);
       const f = (v: { x: number; z: number }) => (ax > EYE_W ? v.z : Math.abs(v.z) - eyeZ(v.x));
+      if (place !== "cluj" && radius === ROAD_OUT && mid.x < 0) continue; // acolo e podul cel mare
       if (Math.sign(f(p)) !== Math.sign(f(q))) span(b, lamps, mid.x, mid.z, -(deg + 0.125) * DEG + Math.PI / 2, width, ax > EYE_W ? 27 : 19, solids);
     }
   };
@@ -267,56 +287,15 @@ function church(b: Builder, lamps: Lamps, solids: Solids, prints: Footprint[]) {
   for (const [lx, lz] of [[-14, 9], [0, 9], [13, 9], [-14, -8]]) lamps.add(x + lx, 1.4, z + lz, "#ffc681", 1.6, 1.1);
 }
 
-function roofDetails(b: Builder, x: number, z: number, w: number, d: number, h: number, r: Rng, lamps: Lamps) {
-  // parapet și aparatele de pe acoperiș
-  const rim: Look = { c: "#8c8479" };
-  b.box(x, h, z + d / 2 - 0.18, w, 0.75, 0.36, rim);
-  b.box(x, h, z - d / 2 + 0.18, w, 0.75, 0.36, rim);
-  b.box(x + w / 2 - 0.18, h, z, 0.36, 0.75, d, rim);
-  b.box(x - w / 2 + 0.18, h, z, 0.36, 0.75, d, rim);
-  b.box(x + r.range(-w * 0.2, w * 0.2), h, z + r.range(-d * 0.2, d * 0.2), r.range(2.6, 4.6), r.range(1.8, 3), r.range(2.4, 4), { c: r.pick(FLAT), top: "#8d877e" });
-  for (let i = r.int(1, 4); i > 0; i--) b.box(x + r.range(-w * 0.36, w * 0.36), h, z + r.range(-d * 0.36, d * 0.36), 1.3, r.range(0.7, 1.2), 1, { c: "#a39c92" });
-  if (h > 38) {
-    b.box(x, h, z, 0.24, 7.5, 0.24, { c: "#3a3a40" });
-    lamps.add(x, h + 7.7, z, "#ff4a2b", 1.7, 1.8, 2);
-  }
-}
-
-function downtown(b: Builder, lamps: Lamps, solids: Solids, prints: Footprint[], r: Rng) {
-  const lot = 12.9;
-  const rows = [15, 28.2, 41.4, 54.6];
-  const clear = (x: number, z: number, w: number, d: number) => {
-    for (const cx of [-w / 2, w / 2]) {
-      for (const cz of [-d / 2, d / 2]) {
-        if (canalEdge(x + cx, z + cz) < 2.4 || !inEye(x + cx, z + cz)) return false;
-        if (Math.abs(Math.hypot(x + cx, z + cz) - ROAD_IN) < 6) return false;
-      }
-    }
-    return true;
-  };
+function downtown(site: Site) {
+  const { builder: b, lamps, solids, footprints: prints, r, free } = site;
+  forEachLot(site, (l) => {
+    if (l.x > 0 && l.z < 0 && l.x < 82) return; // locul bisericii
+    let h = 11 + l.core * r.range(16, 40) + r.range(0, 8);
+    if (l.core > 0.62 && r.chance(0.3)) h += 16;
+    building(b, lamps, solids, prints, r, l.x, l.z, l.w, l.d, h, Math.sign(l.z));
+  });
   for (const sx of [1, -1]) {
-    for (let col = 0; col < 9; col++) {
-      const ax = 58 + col * lot + Math.floor(col / 3) * 5.4; // o stradă la fiecare trei clădiri
-      if (ax > (sx < 0 ? 134 : EYE_W - 14)) break;
-      for (const sz of [1, -1]) {
-        rows.forEach((az, row) => {
-          const x = ax * sx;
-          const z = az * sz;
-          if (sx > 0 && sz < 0 && ax < 82) return; // locul bisericii
-          let w = lot - r.range(0.7, 2);
-          let d = 13.2 - r.range(0.7, 2);
-          if (!clear(x, z, w, d)) {
-            w *= 0.72;
-            d *= 0.72;
-            if (!clear(x, z, w, d)) return;
-          }
-          const core = Math.exp(-(((ax - 108) / 27) ** 2)) * [1, 0.86, 0.6, 0.45][row];
-          let h = 11 + core * r.range(16, 40) + r.range(0, 8);
-          if (core > 0.62 && r.chance(0.3)) h += 16;
-          building(b, lamps, solids, prints, r, x, z, w, d, h, sz);
-        });
-      }
-    }
     // casele vechi dintre iris și canal
     for (const sz of [1, -1]) {
       for (let ax = 11.5; ax < 50; ax += 9.6) {
@@ -325,7 +304,7 @@ function downtown(b: Builder, lamps: Lamps, solids: Solids, prints: Footprint[],
         const d = r.range(8.6, 10);
         const w = r.range(7.8, 9);
         const h = r.range(7, 11.5);
-        if (Math.hypot(x, Math.abs(z) - d / 2) < IRIS + 6.4) continue;
+        if (Math.hypot(x, Math.abs(z) - d / 2) < IRIS + 6.4 || !free(x, z, 3.5)) continue;
         const rise = r.range(3.8, 5.2);
         b.at(x, 0, z, () => b.gable(w, h, d, rise, { c: r.pick(HOUSE), kind: WINDOWS, seed: r.next() }, { c: r.pick(ROOF) }, 0.5));
         solids.box(x, z, w + 0.8, d + 0.8, h + rise);
@@ -382,8 +361,7 @@ function building(b: Builder, lamps: Lamps, solids: Solids, prints: Footprint[],
   roofDetails(b, x, z, w, d, h, r, lamps);
 }
 
-// Obiectivul uriaș de la capătul bulevardului: prin el se vede apusul, iar drona poate zbura prin inel
-export const BIG_LENS = { x: -161, y: 18.5, z: 0, inner: 12.4, outer: 16.6, depth: 8 };
+// Obiectivul uriaș de la capătul bulevardului din Cluj
 function bigLens(b: Builder, lamps: Lamps, solids: Solids) {
   const l = BIG_LENS;
   const seg = 60;
@@ -435,10 +413,7 @@ function bigLens(b: Builder, lamps: Lamps, solids: Solids) {
   solids.hoops.push({ x: l.x, y: l.y, z: l.z, turn: 0, inner: l.inner, outer: l.outer, depth: l.depth });
 }
 
-function houses(
-  b: Builder, lamps: Lamps, solids: Solids, prints: Footprint[], r: Rng,
-  free: (x: number, z: number, radius: number) => boolean, taken: Array<[number, number, number]>
-) {
+function houses({ builder: b, lamps, solids, footprints: prints, r, free, taken }: Site) {
   const rows: Array<[number, number]> = [[102.5, 1], [133, -1], [158.5, 1], [172.6, -1]];
   for (const [radius, side] of rows) {
     const step = 13.4 / radius / DEG;
@@ -479,7 +454,7 @@ function promenade(b: Builder, lamps: Lamps) {
       const c = polar(((i + 1) / seg) * 360, rad);
       const a2 = polar((i / seg) * 360, rad - width);
       const c2 = polar(((i + 1) / seg) * 360, rad - width);
-      if (Math.abs(a.z) < CANAL_AXIS - 0.5) continue;
+      if (Math.abs(a.z) < axisHalf(a.x) - 0.5) continue;
       b.prism([[a2.x, a2.z], [a.x, a.z], [c.x, c.z], [c2.x, c2.z]], y0, y1, look);
     }
   };
@@ -487,7 +462,7 @@ function promenade(b: Builder, lamps: Lamps) {
   for (let i = 0; i < 120; i++) {
     const deg = i * 3;
     const p = polar(deg, SHORE);
-    if (Math.abs(p.z) < 13) continue;
+    if (Math.abs(p.z) < axisHalf(p.x) + 4.5) continue;
     const long = i % 5 === 0;
     const len = long ? 17 : 8;
     const mid = polar(deg, SHORE + len / 2 + 0.4);
@@ -523,7 +498,7 @@ function streetLamps(b: Builder, lamps: Lamps) {
   circle(ROAD_CAR + 7, 14, 6, "#ffb163", 1.7);
   circle(ROAD_CAR - 7, 14, 6, "#ffb163", 1.7, 0.5);
   circle(ROAD_OUT + 2.6, 15, 3.4, "#ffae5e", 1.1);
-  for (const deg of AVENUES) {
+  for (const deg of AVENUES[place]) {
     for (let rad = EYE_H + 16; rad < 280; rad += 15) {
       const p = polar(deg, rad);
       const n = polar(deg + 90, 5);
@@ -582,7 +557,8 @@ function markings(b: Builder) {
   for (let x = 50; x < EYE_W - 22; x += 7.5) for (const s of [1, -1]) b.quad([x * s - 1.5, y, 0.14], [x * s + 1.5, y, 0.14], [x * s + 1.5, y, -0.14], [x * s - 1.5, y, -0.14], white);
 }
 
-function scatterTrees(trees: Tree[], r: Rng, free: (x: number, z: number, radius: number) => boolean, solids: Solids) {
+function scatterTrees({ trees, r, free, solids }: Site) {
+  const cluj = place === "cluj";
   const put = (x: number, z: number, kind: Tree["kind"], size: number) => {
     if (canalEdge(x, z) < 2.4 || isRoad(x, z, 1.2) || solids.topAt(x, z, 1.6) > groundHeight(x, z) + 2) return;
     trees.push({ x, y: groundHeight(x, z), z, size, kind, tint: r.next() });
@@ -603,7 +579,7 @@ function scatterTrees(trees: Tree[], r: Rng, free: (x: number, z: number, radius
   // malurile canalului și bulevardul
   for (let ax = 52; ax < 158; ax += 7) for (const sx of [1, -1]) for (const sz of [1, -1]) put(ax * sx, 6.4 * sz, "leaf", r.range(0.62, 0.8));
   // pădurea de brad din nord-vest, tot mai rară spre margini
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; cluj && i < 1500; i++) {
     const deg = 129 + (r.next() + r.next() + r.next() - 1.5) * 42;
     const p = polar(deg, r.range(194, 282));
     if (!free(p.x, p.z, -2)) continue;
@@ -611,7 +587,7 @@ function scatterTrees(trees: Tree[], r: Rng, free: (x: number, z: number, radius
     put(p.x, p.z, "fir", r.range(0.75, 1.7));
   }
   // poalele muntelui
-  for (let i = 0; i < 620; i++) {
+  for (let i = 0; cluj && i < 620; i++) {
     const p = polar(r.range(56, 112), r.range(193, 262));
     const h = groundHeight(p.x, p.z);
     if (h > 26 || r.next() < h / 30 || !free(p.x, p.z, -6)) continue;
@@ -623,6 +599,6 @@ function scatterTrees(trees: Tree[], r: Rng, free: (x: number, z: number, radius
     const rad = Math.hypot(p.x, p.z);
     if (Math.abs(p.z) < eyeZ(p.x) + 9 || !free(p.x, p.z, 1)) continue;
     if (fbm(p.x * 0.02 + 5, p.z * 0.02, 3) < 0.47) continue;
-    put(p.x, p.z, r.chance(0.16) ? "fir" : "leaf", r.range(0.65, rad > 190 ? 1.35 : 1));
+    put(p.x, p.z, r.chance(cluj ? 0.16 : 0.05) ? "fir" : "leaf", r.range(0.65, rad > 190 ? 1.35 : 1));
   }
 }

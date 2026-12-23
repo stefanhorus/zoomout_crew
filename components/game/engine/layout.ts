@@ -36,9 +36,12 @@ export function canalEdge(x: number, z: number) {
     const slope = (2 * EYE_H * ax) / (EYE_W * EYE_W);
     d = Math.abs(az - eyeZ(ax)) / Math.sqrt(1 + slope * slope) - CANAL;
   }
-  if (ax > EYE_W - 6) d = Math.min(d, az - CANAL_AXIS);
+  if (ax > EYE_W - 6) d = Math.min(d, az - axisHalf(x));
   return d;
 }
+// Canalul dintre ochi și lac; în America, spre apus, se deschide într-un golf (peste el e podul roșu)
+export const BAY = 52;
+export const axisHalf = (x: number) => CANAL_AXIS + (place === "west" && x < -192 ? BAY * smooth(192, 240, -x) : 0);
 
 const bell = (u: number) => Math.exp(-u * u);
 
@@ -47,7 +50,7 @@ export const FALL_FACE = 232; // direcția în care curge apa
 const fallN = polar(FALL_FACE, 1);
 
 // Relieful: muntele cu pârtia în nord, dealul cu cascada în nord-vest, dunele din canion în est; restul e plat
-export function groundHeight(x: number, z: number) {
+function heightCluj(x: number, z: number) {
   const r = Math.hypot(x, z);
   if (r < 190 || r > SHORE) return 0;
   const a = angleOf(x, z);
@@ -78,11 +81,48 @@ export function groundHeight(x: number, z: number) {
     f = Math.max(f, high * cliff);
     h = Math.max(h, f);
   }
-  const d = bell((a - 17) / 21);
-  if (d > 0.01) h = Math.max(h, 3.6 * d * smooth(196, 214, r) * (0.3 + fbm(x * 0.045, z * 0.045, 3)));
   return Math.max(0, h * edge);
 }
 export const SKI_DECK = 45; // înălțimea terasei de pe pârtie
+
+const bump = (x: number, z: number, cx: number, cz: number, radius: number) => 1 - smooth(0.25, 1, Math.hypot(x - cx, z - cz) / radius);
+
+// Londra: câmpie, cu două coline verzi; prin cea din nord trece metroul
+export const TUNNEL_HILL = { deg: 96 };
+export const VIADUCT = 262; // raza viaductului
+function heightLondon(x: number, z: number) {
+  const r = Math.hypot(x, z);
+  if (r < 194 || r > SHORE) return 0;
+  const a = polar(TUNNEL_HILL.deg, 250);
+  const b = polar(-136, 244);
+  const h = 22 * bump(x, z, a.x, a.z, 56) + 8 * bump(x, z, b.x, b.z, 40);
+  return h * (1 - smooth(280, 298, r));
+}
+
+// America: dune peste tot, capetele podului roșu și dealul cu literele
+export const LETTER_HILL = { ...polar(-134, 250), h: 34 };
+export const HEADLANDS = [{ x: -232, z: -112 }, { x: -232, z: 112 }];
+export const DECK_Y = 17; // tablierul podului roșu
+function heightWest(x: number, z: number) {
+  const r = Math.hypot(x, z);
+  if (r < 192 || r > SHORE) return 0;
+  const edge = 1 - smooth(280, 299, r);
+  let h = 4.6 * smooth(194, 216, r) * Math.pow(fbm(x * 0.02 + 9, z * 0.02, 3), 1.4) * edge;
+  for (const c of [SPOTS.route, SPOTS.pool]) h += (1.2 - h) * (1 - smooth(27, 40, Math.hypot(x - c.x, z - c.z))); // loc drept pentru decoruri
+  for (const c of HEADLANDS) h = Math.max(h, (DECK_Y - 0.4) * (1 - smooth(0.42, 1, Math.hypot(x - c.x, z - c.z) / 38)));
+  const l = LETTER_HILL;
+  h = Math.max(h, l.h * Math.pow(bump(x, z, l.x, l.z, 54), 0.9) * edge);
+  return h;
+}
+
+// ---------------- locul în care se zboară acum
+export type PlaceId = "cluj" | "london" | "west";
+const HEIGHT: Record<PlaceId, (x: number, z: number) => number> = { cluj: heightCluj, london: heightLondon, west: heightWest };
+export let place: PlaceId = "cluj";
+export function setPlace(id: PlaceId) {
+  place = id;
+}
+export const groundHeight = (x: number, z: number) => HEIGHT[place](x, z);
 
 // Podurile: cocoașa drumului peste canal (s = distanța de-a lungul drumului față de mijlocul canalului)
 export const BRIDGE_RISE = 3.4;
@@ -92,16 +132,37 @@ export const bridgeHeight = (s: number, reach: number) => BRIDGE_RISE * (1 - smo
 export const MAP_SIZE = 640;
 export const toMap = (v: number, px: number) => (v / MAP_SIZE + 0.5) * px;
 
-// Unde sunt scenele de filmat (unghi, rază)
+// Unde sunt scenele de pe marginea insulei (unghi, rază). Cele din oraș își au locul în fișierele lor.
 export const SPOTS = {
+  // Cluj
   rooftop: polar(174, 216), // aproape de capătul bulevardului, ca prima țintă să fie drept în față
   waterfall: polar(128, 238),
   ski: polar(83, 243),
-  canyon: polar(17, 246),
-  track: polar(-27, 240),
+  block: polar(38, 232),
+  fire: polar(12, 238),
+  redroom: polar(-13, 236),
+  chair: polar(-38, 232),
   club: polar(-64, 226),
   truck: polar(-103, 222),
   garden: polar(-146, 214),
+  // Londra
+  track: polar(-27, 240),
+  ministry: polar(-66, 228),
+  arrival: polar(-101, 224),
+  skates: polar(138, 226),
+  // America
+  canyon: polar(17, 246),
+  route: polar(-38, 232),
+  pool: polar(-92, 228),
+} as const;
+
+// Scenele din interiorul orașului (Cluj)
+export const IN_TOWN = {
+  interview: { x: 43, z: -43 }, // piața de lângă biserică
+  dinner: { x: 116, z: 21 }, // grădina restaurantului, pe bulevardul de est
+  opening: polar(-128, 118),
+  terrace: polar(50, 122),
+  hoodie: polar(152, 122),
 } as const;
 
 // Soarele apune la capătul bulevardului, spre vest
@@ -117,7 +178,7 @@ export const isRoad = (x: number, z: number, margin = 0) => {
   if (Math.abs(r - ROAD_CAR) < 6.5 + margin || Math.abs(r - ROAD_MID) < 4.5 + margin || Math.abs(r - ROAD_IN) < 4.5 + margin) return true;
   if (Math.abs(r - ROAD_OUT) < 1.6 + margin) return true;
   if (r > 283 - margin) return true;
-  for (const deg of AVENUES) {
+  for (const deg of AVENUES[place]) {
     const p = polar(deg, 1);
     const along = x * p.x + z * p.z;
     if (along > EYE_H && Math.abs(x * p.z - z * p.x) < 4 + margin) return true;
@@ -125,7 +186,11 @@ export const isRoad = (x: number, z: number, margin = 0) => {
   return false;
 };
 // Străzile radiale din afara ochiului
-export const AVENUES = [90, 60, 38, -38, -52, -90, -122, 142, 116, -156, 22, -14];
+export const AVENUES: Record<PlaceId, number[]> = {
+  cluj: [90, 60, 25, -26, -52, -90, -122, 146, 110, -160, 52, 0],
+  london: [90, 60, 30, -8, -50, -84, -120, 118, 154, -156],
+  west: [90, 50, -20, -62, -116, 140, -154],
+};
 export const clampToIsland = (x: number, z: number, r: number) => {
   const d = Math.hypot(x, z);
   const k = d > r ? r / d : 1;

@@ -1,11 +1,10 @@
 import * as THREE from "three";
-import type { City } from "./city";
-import { blade, canalLines } from "./city";
+import { blade, canalLines, type City } from "./city";
 import {
-  AVENUES, CANAL_AXIS, EYE_H, EYE_W, IRIS, MAP_SIZE, PUPIL, RINGS, ROAD_CAR, ROAD_IN, ROAD_MID, ROAD_OUT, SHORE, SPOTS,
-  eyeZ, groundHeight, polar,
+  AVENUES, CANAL_AXIS, EYE_H, EYE_W, IRIS, MAP_SIZE, PUPIL, RINGS, ROAD_CAR, ROAD_IN, ROAD_MID, ROAD_OUT, SHORE,
+  eyeZ, groundHeight, place, polar, type PlaceId,
 } from "./layout";
-import { DEG, TAU, fbm, rng } from "./math";
+import { DEG, TAU, fbm, rng, type Rng } from "./math";
 
 // Pământul: un disc care urmează relieful, vopsit cu o hartă desenată aici în canvas (drumuri, curți, câmpuri, inelul de
 // zoom cu distanțele focale) și luminat seara de o a doua hartă, cu lumina felinarelor.
@@ -66,9 +65,55 @@ const eyePath = (ctx: Ctx, grow = 0) => {
   ctx.closePath();
 };
 
-function road(ctx: Ctx, r: number, width: number) {
-  circle(ctx, r, width + 3, "#968c7c");
-  circle(ctx, r, width, "#56545a");
+// Unealta cu care scenele își pictează singure curțile, aleile, liniile (stage.paint)
+export interface Painter {
+  ctx: Ctx;
+  r: Rng;
+  soft: (x: number, z: number, r: number, color: string, inner?: number) => void;
+  disc: (x: number, z: number, r: number, fill: string) => void;
+  line: (points: Array<[number, number]>, width: number, stroke: string, dash?: number[]) => void;
+  // dreptunghi rotit, în spațiul scenei (`turn` = același unghi ca la Builder.at)
+  yard: (p: { x: number; z: number }, w: number, h: number, turn: number, color: string, draw?: () => void) => void;
+}
+const painter = (ctx: Ctx, r: Rng): Painter => ({
+  ctx,
+  r,
+  soft: (x, z, rad, color, inner) => soft(ctx, x, z, rad, color, inner),
+  disc: (x, z, rad, fill) => disc(ctx, x, z, rad, fill),
+  line: (points, width, stroke, dash) => line(ctx, points, width, stroke, dash),
+  yard: (p, w, h, turn, color, draw) => {
+    ctx.save();
+    ctx.translate(p.x, p.z);
+    ctx.rotate(-turn);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, 2.5);
+    ctx.fill();
+    draw?.();
+    ctx.restore();
+  },
+});
+
+// Culorile pământului în fiecare loc
+interface Theme {
+  base: string;
+  patches: string[];
+  town: string; // pământul de sub cartiere
+  paving: string;
+  curb: string;
+  asphalt: string;
+  lawn: [string, string];
+  path: string;
+}
+const THEME: Record<PlaceId, Theme> = {
+  cluj: { base: "#7c8550", patches: ["rgba(158,150,88,.34)", "rgba(98,116,64,.36)", "rgba(176,158,96,.28)", "rgba(88,108,60,.32)"], town: "#97895f", paving: "#a19684", curb: "#98907f", asphalt: "#56545a", lawn: ["#5b6640", "#515c39"], path: "#b9ad98" },
+  london: { base: "#74865a", patches: ["rgba(128,144,96,.34)", "rgba(88,110,70,.36)", "rgba(146,150,104,.24)", "rgba(80,102,64,.3)"], town: "#8d8a7c", paving: "#a3a09a", curb: "#a3a098", asphalt: "#4e4e55", lawn: ["#5f7d48", "#557142"], path: "#c3beb2" },
+  west: { base: "#d09a64", patches: ["rgba(232,186,128,.42)", "rgba(180,116,72,.34)", "rgba(240,200,146,.32)", "rgba(156,124,78,.28)"], town: "#bf9468", paving: "#b7a48e", curb: "#c6b298", asphalt: "#575158", lawn: ["#8f8a4c", "#84803f"], path: "#dcc7a4" },
+};
+
+function road(ctx: Ctx, r: number, width: number, c: Theme) {
+  circle(ctx, r, width + 3, c.curb);
+  circle(ctx, r, width, c.asphalt);
   circle(ctx, r + width / 2 - 0.5, 0.28, "rgba(240,234,222,.55)");
   circle(ctx, r - width / 2 + 0.5, 0.28, "rgba(240,234,222,.55)");
   circle(ctx, r, 0.3, "rgba(240,234,222,.75)", [3, 4.5]);
@@ -77,54 +122,24 @@ function road(ctx: Ctx, r: number, width: number) {
 export function paintMap(px: number, city: City) {
   const [c, ctx] = canvas(px);
   const r = rng(77);
-  ctx.fillStyle = "#7c8550";
+  const theme = THEME[place];
+  const paint = painter(ctx, r);
+  ctx.fillStyle = theme.base;
   ctx.fillRect(-MAP_SIZE / 2, -MAP_SIZE / 2, MAP_SIZE, MAP_SIZE);
-  // pete de iarbă, mai uscată sau mai verde
+  // pete de iarbă sau de nisip, mai uscate sau mai pline
   for (let i = 0; i < 520; i++) {
     const p = polar(r.range(0, 360), Math.sqrt(r.next()) * SHORE);
-    soft(ctx, p.x, p.z, r.range(12, 44), r.pick(["rgba(158,150,88,.34)", "rgba(98,116,64,.36)", "rgba(176,158,96,.28)", "rgba(88,108,60,.32)"]), 0.1);
+    soft(ctx, p.x, p.z, r.range(12, 44), r.pick(theme.patches), 0.1);
   }
-  // pădurea, canionul, zăpada de la poalele muntelui
-  const f = polar(129, 238);
-  soft(ctx, f.x, f.z, 88, "rgba(74,86,48,.85)", 0.3);
-  const d = polar(17, 246);
-  soft(ctx, d.x, d.z, 86, "rgba(206,146,92,1)", 0.62);
-  for (let i = 0; i < 60; i++) {
-    const p = polar(17 + r.range(-16, 16), r.range(200, 286));
-    soft(ctx, p.x, p.z, r.range(4, 16), r.pick(["rgba(226,172,116,.45)", "rgba(166,102,66,.35)", "rgba(212,152,98,.4)"]), 0.1);
-  }
-  const s = polar(83, 240);
-  soft(ctx, s.x, s.z, 66, "rgba(214,218,224,.95)", 0.5);
-
-  // ogoarele din sud-vest: vie și floarea-soarelui
-  const field = (deg: number, rad: number, w: number, h: number, turn: number, a: string, b: string, gap: number) => {
-    const p = polar(deg, rad);
-    ctx.save();
-    ctx.translate(p.x, p.z);
-    ctx.rotate(turn);
-    ctx.beginPath();
-    ctx.rect(-w / 2, -h / 2, w, h);
-    ctx.clip();
-    ctx.fillStyle = a;
-    ctx.fillRect(-w / 2, -h / 2, w, h);
-    for (let y = -h / 2; y < h / 2; y += gap) {
-      ctx.fillStyle = b;
-      ctx.fillRect(-w / 2, y, w, gap * 0.52);
-    }
-    ctx.restore();
-  };
-  field(-163, 258, 44, 40, 0.3, "#6a6440", "#4d5c31", 2.6);
-  field(-133, 262, 56, 34, -0.75, "#8a6a35", "#c89a34", 2.2);
-  field(155, 262, 40, 34, -0.4, "#7a7147", "#8f7f4a", 3.2);
-  field(-128, 212, 34, 26, -0.7, "#5f6338", "#4a5a30", 2.4);
+  LAND[place](paint);
 
   // cartierele: pământ mai cald sub case, apoi centrul pavat
   ctx.globalAlpha = 0.5;
-  circle(ctx, 159, 40, "#97895f");
-  circle(ctx, 118, 44, "#97895f");
+  circle(ctx, 159, 40, theme.town);
+  circle(ctx, 118, 44, theme.town);
   ctx.globalAlpha = 1;
   eyePath(ctx);
-  ctx.fillStyle = "#a19684";
+  ctx.fillStyle = theme.paving;
   ctx.fill();
 
   // străzile din centru
@@ -132,36 +147,36 @@ export function paintMap(px: number, city: City) {
     for (let col = 0; col < 5; col++) {
       const x = (53 + (col * 2 + 1.5) * 14.6 + col * 5.2 + 2.6) * sx;
       const z = eyeZ(Math.abs(x)) - 9;
-      if (z > 10) line(ctx, [[x, -z], [x, z]], 5, "#5a585d");
+      if (z > 10) line(ctx, [[x, -z], [x, z]], 5, theme.asphalt);
     }
   }
-  line(ctx, [[-EYE_W + 14, 0], [EYE_W - 14, 0]], 15, "#98907f");
-  line(ctx, [[-EYE_W + 14, 0], [EYE_W - 14, 0]], 10.5, "#56545a");
+  line(ctx, [[-EYE_W + 14, 0], [EYE_W - 14, 0]], 15, theme.curb);
+  line(ctx, [[-EYE_W + 14, 0], [EYE_W - 14, 0]], 10.5, theme.asphalt);
   line(ctx, [[-EYE_W + 14, 0], [EYE_W - 14, 0]], 0.3, "rgba(240,234,222,.8)", [3, 4.5]);
-  line(ctx, [[0, -EYE_H + 6], [0, EYE_H - 6]], 9, "#98907f");
-  line(ctx, [[0, -EYE_H + 6], [0, EYE_H - 6]], 6.4, "#56545a");
+  line(ctx, [[0, -EYE_H + 6], [0, EYE_H - 6]], 9, theme.curb);
+  line(ctx, [[0, -EYE_H + 6], [0, EYE_H - 6]], 6.4, theme.asphalt);
 
   // drumurile radiale și cele inelare
-  for (const deg of AVENUES) {
+  for (const deg of AVENUES[place]) {
     const a = polar(deg, EYE_H + 6);
-    const b = polar(deg, deg === 90 || deg === 60 ? 200 : 284);
-    line(ctx, [[a.x, a.z], [b.x, b.z]], 9, "#8d8474");
-    line(ctx, [[a.x, a.z], [b.x, b.z]], 6.4, "#59575c");
+    const b = polar(deg, place === "cluj" && (deg === 90 || deg === 60) ? 200 : 284);
+    line(ctx, [[a.x, a.z], [b.x, b.z]], 9, theme.curb);
+    line(ctx, [[a.x, a.z], [b.x, b.z]], 6.4, theme.asphalt);
     line(ctx, [[a.x, a.z], [b.x, b.z]], 0.25, "rgba(240,234,222,.6)", [2.4, 4]);
   }
-  road(ctx, ROAD_IN, 7.4);
-  road(ctx, ROAD_MID, 7.4);
-  circle(ctx, ROAD_OUT, 2.6, "#a99d86");
-  road(ctx, ROAD_CAR, 11);
+  road(ctx, ROAD_IN, 7.4, theme);
+  road(ctx, ROAD_MID, 7.4, theme);
+  circle(ctx, ROAD_OUT, 2.6, theme.path);
+  road(ctx, ROAD_CAR, 11, theme);
 
   // irisul: diafragma cu șapte lamele, iar în mijloc pupila roșie
-  disc(ctx, 0, 0, IRIS + 5.6, "#98907f");
-  disc(ctx, 0, 0, IRIS + 2, "#56545a");
-  disc(ctx, 0, 0, IRIS - 1.4, "#9f9684");
+  disc(ctx, 0, 0, IRIS + 5.6, theme.curb);
+  disc(ctx, 0, 0, IRIS + 2, theme.asphalt);
+  disc(ctx, 0, 0, IRIS - 1.4, theme.paving);
   for (let i = 0; i < 7; i++) {
     const [a, b] = blade(i);
     const [n, m] = blade((i + 1) % 7);
-    ctx.fillStyle = i % 2 ? "#5b6640" : "#515c39";
+    ctx.fillStyle = theme.lawn[i % 2];
     ctx.beginPath();
     ctx.moveTo(a.x, a.z);
     ctx.lineTo(b.x, b.z);
@@ -174,14 +189,13 @@ export function paintMap(px: number, city: City) {
   }
   for (let i = 0; i < 7; i++) {
     const [a, b] = blade(i);
-    line(ctx, [[a.x, a.z], [b.x, b.z]], 2.6, "#b9ad98");
+    line(ctx, [[a.x, a.z], [b.x, b.z]], 2.6, theme.path);
   }
   disc(ctx, 0, 0, PUPIL + 1.6, "#c2b6a0");
   disc(ctx, 0, 0, PUPIL, "#7a2d20");
 
-  // scenele: pista, clubul, curtea cu camionul, grădina
-  paintTrack(ctx);
-  paintYards(ctx, r);
+  // curțile și aleile scenelor
+  for (const draw of city.paints) draw(paint);
 
   // umbra de contact de sub clădiri
   ctx.save();
@@ -241,94 +255,55 @@ export function paintMap(px: number, city: City) {
   return tex;
 }
 
-// Pista de atletism: turnă ovală, roșie, cu opt culoare
-export const TRACK = { ...SPOTS.track, turn: -27 * DEG + Math.PI / 2, half: 21, radius: 17.5, lane: 1.22, lanes: 8 };
-function oval(ctx: Ctx, half: number, r: number) {
+// Ce e specific fiecărui loc: păduri, zăpadă, ogoare, nisip
+const field = ({ ctx }: Painter, deg: number, rad: number, w: number, h: number, turn: number, a: string, b: string, gap: number) => {
+  const p = polar(deg, rad);
+  ctx.save();
+  ctx.translate(p.x, p.z);
+  ctx.rotate(turn);
   ctx.beginPath();
-  ctx.arc(half, 0, r, -Math.PI / 2, Math.PI / 2);
-  ctx.arc(-half, 0, r, Math.PI / 2, (Math.PI * 3) / 2);
-  ctx.closePath();
-}
-function paintTrack(ctx: Ctx) {
-  const t = TRACK;
-  ctx.save();
-  ctx.translate(t.x, t.z);
-  ctx.rotate(-t.turn);
-  const outer = t.radius + t.lanes * t.lane;
-  oval(ctx, t.half, outer + 7);
-  ctx.fillStyle = "#7f7a70";
-  ctx.fill();
-  oval(ctx, t.half, outer);
-  ctx.fillStyle = "#a63c28";
-  ctx.fill();
-  oval(ctx, t.half, t.radius);
-  ctx.fillStyle = "#4f6b38";
-  ctx.fill();
-  ctx.save();
-  oval(ctx, t.half, t.radius);
+  ctx.rect(-w / 2, -h / 2, w, h);
   ctx.clip();
-  ctx.fillStyle = "rgba(120,150,80,.35)";
-  for (let x = -48; x < 48; x += 8) ctx.fillRect(x, -30, 4, 60);
-  ctx.restore();
-  ctx.strokeStyle = "rgba(245,240,230,.85)";
-  ctx.lineWidth = 0.22;
-  for (let i = 0; i <= t.lanes; i++) {
-    oval(ctx, t.half, t.radius + i * t.lane);
-    ctx.stroke();
+  ctx.fillStyle = a;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  for (let y = -h / 2; y < h / 2; y += gap) {
+    ctx.fillStyle = b;
+    ctx.fillRect(-w / 2, y, w, gap * 0.52);
   }
-  ctx.lineWidth = 0.35;
-  ctx.strokeRect(-19, -13, 38, 26);
-  ctx.beginPath();
-  ctx.moveTo(0, -13);
-  ctx.lineTo(0, 13);
-  ctx.moveTo(4.5, 0);
-  ctx.arc(0, 0, 4.5, 0, TAU);
-  ctx.stroke();
-  ctx.fillStyle = "#f5f0e6";
-  ctx.fillRect(-18.6, t.radius, 0.6, t.lanes * t.lane); // linia de start
   ctx.restore();
-}
-
-function paintYards(ctx: Ctx, r: ReturnType<typeof rng>) {
-  const yard = (p: { x: number; z: number }, w: number, h: number, turn: number, color: string, draw?: () => void) => {
-    ctx.save();
-    ctx.translate(p.x, p.z);
-    ctx.rotate(turn);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(-w / 2, -h / 2, w, h, 2.5);
-    ctx.fill();
-    draw?.();
-    ctx.restore();
-  };
-  yard(SPOTS.club, 58, 50, (64 - 90) * DEG, "#38363b", () => {
-    for (let i = 0; i < 40; i++) soft(ctx, r.range(-28, 28), r.range(-24, 24), r.range(1.5, 6), "rgba(18,17,20,.4)", 0.1);
-  });
-  yard(SPOTS.truck, 56, 46, (103 - 90) * DEG, "#5a5752", () => {
-    ctx.strokeStyle = "rgba(240,234,222,.55)";
-    ctx.lineWidth = 0.28;
-    for (let x = -26; x <= 26; x += 5.2) {
-      ctx.beginPath();
-      ctx.moveTo(x, 12);
-      ctx.lineTo(x, 22);
-      ctx.moveTo(x, -22);
-      ctx.lineTo(x, -13);
-      ctx.stroke();
+};
+const LAND: Record<PlaceId, (p: Painter) => void> = {
+  cluj(p) {
+    const f = polar(129, 238);
+    p.soft(f.x, f.z, 88, "rgba(74,86,48,.85)", 0.3);
+    const s = polar(83, 240);
+    p.soft(s.x, s.z, 66, "rgba(214,218,224,.95)", 0.5);
+    // ogoarele din sud-vest: vie și floarea-soarelui
+    field(p, -163, 258, 44, 40, 0.3, "#6a6440", "#4d5c31", 2.6);
+    field(p, -133, 262, 56, 34, -0.75, "#8a6a35", "#c89a34", 2.2);
+    field(p, 155, 262, 40, 34, -0.4, "#7a7147", "#8f7f4a", 3.2);
+    field(p, -128, 212, 34, 26, -0.7, "#5f6338", "#4a5a30", 2.4);
+  },
+  london(p) {
+    // parcurile, cu alei
+    for (const [deg, rad, size] of [[92, 236, 60], [-136, 236, 50], [30, 238, 42]] as const) {
+      const c = polar(deg, rad);
+      p.soft(c.x, c.z, size, "rgba(98,128,74,.9)", 0.6);
+      for (let i = 0; i < 5; i++) {
+        const a = p.r.range(0, TAU);
+        p.line([[c.x + Math.cos(a) * size * 0.8, c.z + Math.sin(a) * size * 0.8], [c.x + Math.cos(a + 2.4) * size * 0.7, c.z + Math.sin(a + 2.4) * size * 0.7]], 1.7, "#c9c2b0");
+      }
     }
-    for (let i = 0; i < 26; i++) soft(ctx, r.range(-26, 26), r.range(-22, 22), r.range(1, 4.5), "rgba(28,26,25,.4)", 0.1);
-  });
-  // Sun Garden: aleea cu gazon și rondul din fața casei
-  yard(SPOTS.garden, 62, 46, (146 - 90) * DEG, "#4e6135", () => {
-    ctx.strokeStyle = "#b3a68f";
-    ctx.lineWidth = 5.4;
-    ctx.beginPath();
-    ctx.arc(0, 4, 12, 0, TAU);
-    ctx.moveTo(0, -8);
-    ctx.lineTo(0, -26);
-    ctx.stroke();
-    disc(ctx, 0, 4, 9.3, "#5f7a3d");
-  });
-}
+  },
+  west(p) {
+    for (let i = 0; i < 90; i++) {
+      const c = polar(p.r.range(0, 360), p.r.range(196, 290));
+      p.soft(c.x, c.z, p.r.range(5, 18), p.r.pick(["rgba(238,190,132,.42)", "rgba(172,106,68,.32)", "rgba(222,160,102,.4)"]), 0.1);
+    }
+    const c = polar(17, 246);
+    p.soft(c.x, c.z, 84, "rgba(196,118,74,.75)", 0.5);
+  },
+};
 
 // Lumina de seară pe pământ. În alfa stă înălțimea pământului (în sutimi din 100 m).
 export function paintLight(px: number, city: City) {
@@ -367,12 +342,7 @@ export function paintLight(px: number, city: City) {
   }
   soft(ctx, 0, 0, PUPIL + 16, "rgba(255,58,28,.85)", 0.3);
   // scenele
-  soft(ctx, SPOTS.track.x, SPOTS.track.z, 58, "rgba(222,232,255,.78)", 0.5);
-  soft(ctx, SPOTS.club.x, SPOTS.club.z, 34, "rgba(255,30,30,.7)", 0.1);
-  soft(ctx, SPOTS.truck.x, SPOTS.truck.z, 26, "rgba(232,44,200,.5)", 0.05);
-  soft(ctx, SPOTS.garden.x, SPOTS.garden.z, 28, "rgba(255,178,104,.5)", 0.1);
-  soft(ctx, SPOTS.ski.x, SPOTS.ski.z, 24, "rgba(255,170,100,.2)", 0.1);
-  soft(ctx, SPOTS.rooftop.x, SPOTS.rooftop.z, 26, "rgba(255,170,96,.5)", 0.1);
+  for (const g of city.glows) soft(ctx, g.x, g.z, g.r, g.color, g.inner);
 
   const image = ctx.getImageData(0, 0, px, px).data;
   const data = new Uint8Array(px * px * 4);
@@ -384,7 +354,7 @@ export function paintLight(px: number, city: City) {
       data[k + 1] = image[k + 1];
       data[k + 2] = image[k + 2];
       const x = ((i + 0.5) / px - 0.5) * MAP_SIZE;
-      data[k + 3] = z < 120 || x > 100 ? Math.min(255, Math.round(groundHeight(x, z) * 2.55)) : 0;
+      data[k + 3] = Math.min(255, Math.round(groundHeight(x, z) * 2.55));
     }
   }
   const tex = new THREE.DataTexture(data, px, px, THREE.RGBAFormat);

@@ -20,12 +20,13 @@ const MAX_SPEED = 31;
 const BOOST_SPEED = 47;
 const CLIMB = 17;
 const CEILING = 150;
-const LIMIT = SHORE + 62; // de aici semnalul se pierde
+const LIMIT = SHORE + 92; // de aici semnalul se pierde
 
 export interface FlightAssist {
   // unde e subiectul filmat acum; drona se orientează singură spre el, iar stânga/dreapta o plimbă în jurul lui
   target: THREE.Vector3 | null;
   strength: number; // 0..1
+  rolling: boolean; // cât se filmează, stânga/dreapta ocolesc subiectul; până atunci doar te ajută să mergi spre el
   height: number; // înălțimea la care iese cadrul
   near: number;
   carry: THREE.Vector3; // viteza subiectului: drona merge odată cu el
@@ -58,6 +59,7 @@ export class Drone {
   private wobble = 0;
   impact: Impact | null = null;
   signal = 1; // scade când ieși de pe insulă
+  tune = 1; // motoare mai bune = mai rapidă
 
   constructor(material: THREE.ShaderMaterial) {
     const b = new Builder();
@@ -166,7 +168,8 @@ export class Drone {
       const dz = assist.target.z - p.z;
       distance = Math.hypot(dx, dz);
       const off = wrapAngle(Math.atan2(-dz, dx) - this.yaw);
-      wanted = lerp(wanted, clamp(off * 4.2, -2.4, 2.4), k * 0.94);
+      // cât doar te apropii, poți oricând să virezi în altă parte
+      wanted = lerp(wanted, clamp(off * 4.2, -2.4, 2.4), assist.rolling ? k * 0.94 : Math.abs(c.turn) < 0.15 ? k * 0.8 : 0);
     }
     if (assist.home && Math.abs(c.turn) < 0.1 && c.forward > 0.3) {
       const off = wrapAngle(Math.atan2(-(assist.home.z - p.z), assist.home.x - p.x) - this.yaw);
@@ -176,7 +179,7 @@ export class Drone {
     this.yaw = wrapAngle(this.yaw + this.yawRate * dt);
 
     // viteza dorită
-    const top = this.boost > 0 ? BOOST_SPEED : MAX_SPEED;
+    const top = (this.boost > 0 ? BOOST_SPEED : MAX_SPEED) * this.tune;
     const fx = Math.cos(this.yaw);
     const fz = -Math.sin(this.yaw);
     let ahead = (c.forward > 0 ? c.forward : c.forward * 0.62) * top;
@@ -184,8 +187,8 @@ export class Drone {
     let side = c.strafe * MAX_SPEED * 0.7;
     if (k > 0) {
       // în jurul subiectului: stânga/dreapta devin orbită, iar drona nu intră în el
-      side = lerp(side, side - c.turn * MAX_SPEED * 0.66, k);
-      ahead *= lerp(1, clamp((distance - assist.near) / 14, 0, 0.72), k);
+      if (assist.rolling) side = lerp(side, side - c.turn * MAX_SPEED * 0.66, k);
+      ahead *= lerp(1, ahead < 0 ? 0.95 : clamp((distance - assist.near) / 14, 0, 0.72), k);
       if (distance < assist.near && c.forward >= 0) ahead -= (assist.near - distance) * 2.2 * k;
     }
     let wx = fx * ahead + -fz * side;
@@ -194,7 +197,7 @@ export class Drone {
       wx += assist.carry.x * k;
       wz += assist.carry.z * k;
     }
-    let wy = c.lift * CLIMB;
+    let wy = c.lift * CLIMB * this.tune;
 
     // înălțimea se reglează singură dacă nu dai tu comandă: spre cadru, spre inelul din față sau în jos, spre țintă
     if (Math.abs(c.lift) < 0.1) {
@@ -216,7 +219,7 @@ export class Drone {
     const gz = v.z * 0.6 + wz * 0.4;
     if (Math.hypot(gx, gz) > 3) {
       let need = -1e9;
-      for (const t of [0.3, 0.6, 0.95]) need = Math.max(need, solids.topAt(p.x + gx * t, p.z + gz * t, 1.1) + 2.4);
+      for (const t of [0.3, 0.6, 0.95]) need = Math.max(need, solids.topAt(p.x + gx * t, p.z + gz * t, 1.1, p.y + 0.4) + 2.4);
       const gap = need - p.y;
       if (gap > 0) {
         const steep = clamp(gap / 26);
@@ -226,13 +229,17 @@ export class Drone {
         wz *= brake;
       }
     }
+    if (wy > 0) {
+      const room = solids.roofAt(p.x + v.x * 0.25, p.z + v.z * 0.25, 1.4, p.y) - RADIUS - 0.6 - p.y;
+      if (room < 8) wy = Math.min(wy, Math.max(0, room * 2.2));
+    }
     const floor = surface(p.x, p.z) + 1.7;
     if (p.y < floor + 2.2 && wy < 0) wy *= clamp((p.y - floor) / 2.2);
     if (p.y > CEILING - 12 && wy > 0) wy *= clamp((CEILING - p.y) / 12);
 
     // marginea lumii: vântul te împinge înapoi, iar imaginea pierde semnalul
     const r = Math.hypot(p.x, p.z);
-    const out = clamp((r - SHORE - 14) / (LIMIT - SHORE - 14));
+    const out = clamp((r - SHORE - 44) / (LIMIT - SHORE - 44));
     this.signal = damp(this.signal, 1 - out, 5, dt);
     if (out > 0) {
       const push = out * out * 58;
@@ -287,6 +294,11 @@ export class Drone {
         const d = Math.hypot(ox, oz);
         if (d > RADIUS) continue;
         const up = s.y1 + RADIUS - p.y;
+        const down = p.y - s.y0 + RADIUS; // pe sub poduri și pasarele
+        if (s.y0 > 0 && p.y < s.y0 && down < 2.6) {
+          hit(0, -1, 0, down);
+          continue;
+        }
         if (d < 1e-4) {
           // în interior: ieși pe cea mai scurtă cale
           const ex = s.hw - Math.abs(lx) + RADIUS;

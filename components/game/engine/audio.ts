@@ -1,22 +1,49 @@
 import { clamp, damp, lerp } from "./math";
 import type { Phase } from "./game";
+import type { PlaceId } from "./layout";
 
 // Sunetul, făcut pe loc din oscilatoare și zgomot (fără fișiere și fără drepturi de autor): elicele, vântul, declanșatorul
-// și o piesă deep house care se umple pe măsură ce prinzi cadre. Cât se filmează, muzica trece „sub apă”.
+// și câte o piesă pentru fiecare oraș, care se umple pe măsură ce prinzi cadre. Cât se filmează, muzica trece „sub apă”.
 
 const MUTE_KEY = "zc_game_muted";
-const BPM = 118;
-const STEP = 60 / BPM / 4;
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
-// Dm9 | B♭maj9 | Fmaj9 | Cadd9, câte două măsuri
-const CHORDS = [
-  { bass: 38, notes: [57, 60, 64, 65, 69] },
-  { bass: 34, notes: [57, 60, 62, 65, 69] },
-  { bass: 41, notes: [57, 60, 64, 67, 69] },
-  { bass: 36, notes: [55, 60, 62, 64, 67] },
-];
-const SCALE = [74, 77, 79, 81, 84, 86, 89, 91, 93, 96];
+interface Song {
+  bpm: number;
+  swing: number; // cu cât întârzie șaisprezecimile impare
+  chords: Array<{ bass: number; notes: number[] }>; // câte două măsuri fiecare
+  scale: number[]; // notele clopoțeilor
+  kick: number[];
+  clap: number[];
+  open: number[]; // fusul
+  bass: number[]; // 16 pași: nota față de fundamentală, -1 = pauză
+  stab: number[];
+  twang?: boolean; // chitară în loc de pian electric
+}
+const _ = -1;
+const SONGS: Record<PlaceId, Song> = {
+  // deep house: Dm9 | B♭maj9 | Fmaj9 | Cadd9
+  cluj: {
+    bpm: 118, swing: 0,
+    chords: [{ bass: 38, notes: [57, 60, 64, 65, 69] }, { bass: 34, notes: [57, 60, 62, 65, 69] }, { bass: 41, notes: [57, 60, 64, 67, 69] }, { bass: 36, notes: [55, 60, 62, 64, 67] }],
+    scale: [74, 77, 79, 81, 84, 86, 89, 91, 93, 96],
+    kick: [0, 4, 8, 12], clap: [4, 12], open: [2, 6, 10, 14], bass: [0, _, _, 0, _, _, 12, _, _, _, 0, _, _, 7, _, _], stab: [3, 6, 11, 14],
+  },
+  // UK garage: Am9 | Fmaj9 | Dm9 | Em7
+  london: {
+    bpm: 131, swing: 0.2,
+    chords: [{ bass: 33, notes: [55, 59, 60, 64, 67] }, { bass: 41, notes: [57, 60, 64, 67, 69] }, { bass: 38, notes: [57, 60, 64, 65, 69] }, { bass: 40, notes: [55, 59, 62, 64, 67] }],
+    scale: [76, 79, 81, 84, 86, 88, 91, 93, 96, 98],
+    kick: [0, 10], clap: [4, 12], open: [2, 6, 14], bass: [0, _, _, 12, _, _, 0, _, _, _, 0, 10, _, _, 7, _], stab: [2, 5, 9, 13],
+  },
+  // drum prin deșert: Em7 | G | D | A
+  west: {
+    bpm: 104, swing: 0.08,
+    chords: [{ bass: 40, notes: [55, 59, 62, 64, 71] }, { bass: 43, notes: [55, 59, 62, 67, 71] }, { bass: 38, notes: [57, 62, 66, 69, 74] }, { bass: 45, notes: [57, 61, 64, 69, 73] }],
+    scale: [76, 79, 81, 83, 86, 88, 91, 93, 95, 98],
+    kick: [0, 7, 8], clap: [4, 12], open: [2, 6, 10, 14], bass: [0, _, _, _, _, _, 7, _, 0, _, _, _, _, 7, 12, _], stab: [0, 3, 6, 8, 11, 14], twang: true,
+  },
+};
 
 export interface SoundState {
   speed: number;
@@ -47,6 +74,8 @@ export class Sound {
   private timer = 0;
   private nextTime = 0;
   private step = 0;
+  private song = SONGS.cluj;
+  private delay: DelayNode | null = null;
   private state: SoundState = { speed: 0, climb: 0, tempo: 1, night: 0, shots: 0, phase: "menu", urgency: 0, near: 0 };
   private level = 0;
   private ticked = 0;
@@ -66,6 +95,15 @@ export class Sound {
     }
   }
 
+  private get sixteenth() {
+    return 60 / this.song.bpm / 4;
+  }
+  // Fiecare oraș are piesa lui
+  setPlace(place: PlaceId) {
+    this.song = SONGS[place];
+    this.step = 0;
+    if (this.delay) this.delay.delayTime.value = this.sixteenth * 3;
+  }
   // Se cheamă la primul click (browserele nu lasă sunetul să pornească singur)
   start() {
     if (this.ctx) {
@@ -126,7 +164,8 @@ export class Sound {
     this.drums = gain(1, this.music);
     // delay pe optime cu punct, pentru acordurile scurte
     const delay = ctx.createDelay(1);
-    delay.delayTime.value = STEP * 3;
+    this.delay = delay;
+    delay.delayTime.value = this.sixteenth * 3;
     const back = gain(0.36, delay);
     const dull = biquad("lowpass", 2300);
     delay.connect(dull);
@@ -231,32 +270,74 @@ export class Sound {
     if (!ctx || ctx.state !== "running") return;
     if (this.nextTime < ctx.currentTime - 0.3) this.nextTime = ctx.currentTime + 0.05;
     while (this.nextTime < ctx.currentTime + 0.14) {
-      this.play(this.step, this.nextTime);
-      this.nextTime += STEP;
+      this.play(this.step, this.nextTime + (this.step % 2 ? this.song.swing * this.sixteenth : 0));
+      this.nextTime += this.sixteenth;
       this.step = (this.step + 1) % 128;
     }
   }
   private play(step: number, t: number) {
-    const { state } = this;
+    const { state, song } = this;
     const bar = Math.floor(step / 16);
     const s = step % 16;
-    const chord = CHORDS[Math.floor(bar / 2)];
+    const chord = song.chords[Math.floor(bar / 2)];
     const beat = state.phase === "play";
     const shots = state.shots;
-    if (step % 32 === 0) this.pad(chord.notes, t, STEP * 32);
+    if (step % 32 === 0) this.pad(chord.notes, t, this.sixteenth * 32);
     if (beat) {
-      if (s % 4 === 0) this.kick(t);
-      if (s % 4 === 2) this.hat(t, 0.2, 0.07);
+      if (song.kick.includes(s)) this.kick(t);
+      if (song.open.includes(s)) this.hat(t, 0.2, 0.07);
       else if (shots > 2) this.hat(t, s % 2 ? 0.05 : 0.08, 0.032);
-      if (shots > 0 && (s === 4 || s === 12)) this.clap(t);
-      const line = [0, -1, -1, 0, -1, -1, 12, -1, -1, -1, 0, -1, -1, 7, -1, -1][s];
-      if (line >= 0) this.bass(hz(chord.bass + line), t, s === 0 ? 0.3 : 0.2);
-      if ([3, 6, 11, 14].includes(s) && (shots > 0 || bar % 2)) this.stab(chord.notes, t, s === 6 || s === 14 ? 0.085 : 0.065);
+      if (shots > 0 && song.clap.includes(s)) this.clap(t);
+      if (song.bass[s] >= 0) this.bass(hz(chord.bass + song.bass[s]), t, s === 0 ? 0.3 : 0.2);
+      const at = song.stab.indexOf(s);
+      if (at >= 0 && song.twang) this.twang(hz(chord.notes[(at * 2 + bar) % 5] + (at === 4 ? 12 : 0)), t, shots > 0 || bar % 2 ? 0.1 : 0.06);
+      else if (at >= 0 && (shots > 0 || bar % 2)) this.stab(chord.notes, t, at % 2 ? 0.085 : 0.065);
       if (shots > 3) {
         const note = chord.notes[[0, 2, 4, 1, 3, 2, 4, 3][s % 8]] + 12;
         if (s % 2 === 0) this.tone(hz(note), 0.045, 0.16, "triangle", t, this.echo);
       }
-    } else if (s === 0 || s === 7 || (s === 10 && bar % 2)) this.stab([chord.notes[(bar + s) % 5] + 12], t, 0.03);
+    } else if (s === 0 || s === 7 || (s === 10 && bar % 2)) {
+      const f = hz(chord.notes[(bar + s) % 5] + (song.twang ? 0 : 12));
+      if (song.twang) this.twang(f, t, 0.045);
+      else this.stab([chord.notes[(bar + s) % 5] + 12], t, 0.03);
+    }
+  }
+  // coardă ciupită, cu puțin tremur
+  private twang(f: number, t: number, power: number) {
+    const ctx = this.ctx!;
+    const out = ctx.createGain();
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.Q.value = 2.4;
+    tone.frequency.setValueAtTime(Math.min(5200, f * 11), t);
+    tone.frequency.exponentialRampToValueAtTime(f * 1.6, t + 0.42);
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(power, t + 0.004);
+    out.gain.exponentialRampToValueAtTime(0.0004, t + 0.95);
+    tone.connect(out);
+    out.connect(this.pump);
+    out.connect(this.echo);
+    const shake = ctx.createOscillator();
+    const depth = ctx.createGain();
+    shake.frequency.value = 5.4;
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(f * 0.009, t + 0.3);
+    shake.connect(depth);
+    for (const [type, k] of [["sawtooth", 1], ["square", 2.002]] as const) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f * k * 1.012, t);
+      o.frequency.exponentialRampToValueAtTime(f * k, t + 0.05);
+      g.gain.value = k > 1 ? 0.16 : 0.7;
+      depth.connect(o.frequency);
+      o.connect(g);
+      g.connect(tone);
+      o.start(t);
+      o.stop(t + 1);
+    }
+    shake.start(t);
+    shake.stop(t + 1);
   }
   private pad(notes: number[], t: number, length: number) {
     const ctx = this.ctx!;
@@ -402,6 +483,10 @@ export class Sound {
       this.tone(1480, 0.07, 0.11, "sine", t + 0.075, this.sfx);
     });
   }
+  // pornește filmarea
+  roll() {
+    this.fx((t) => this.tone(1976, 0.06, 0.09, "sine", t, this.sfx));
+  }
   release() {
     this.fx((t) => this.tone(620, 0.04, 0.12, "sine", t, this.sfx, 410));
   }
@@ -412,6 +497,13 @@ export class Sound {
       this.fx((t) => this.tone(1480 + n * 60, 0.028, 0.035, "sine", t, this.sfx));
     }
   }
+  // mișcarea cerută de regizor e făcută
+  cue() {
+    this.fx((t) => {
+      this.bell(hz(this.song.scale[5]), t, 0.05);
+      this.bell(hz(this.song.scale[8]), t + 0.06, 0.05);
+    });
+  }
   shutter(streak: number) {
     this.ticked = 0;
     this.fx((t) => {
@@ -420,12 +512,12 @@ export class Sound {
       this.burst(t + 0.004, "lowpass", 900, 0.7, 0.45, 0.05, this.sfx);
       this.burst(t + 0.082, "bandpass", 2300, 0.8, 0.36, 0.045, this.sfx);
       const root = Math.min(streak - 1, 5);
-      [0, 2, 4].forEach((k, i) => this.bell(hz(SCALE[Math.min(root + k, SCALE.length - 1)]), t + 0.13 + i * 0.07, 0.075));
+      [0, 2, 4].forEach((k, i) => this.bell(hz(this.song.scale[Math.min(root + k, this.song.scale.length - 1)]), t + 0.13 + i * 0.07, 0.075));
     });
   }
   gate(count: number) {
     this.fx((t) => {
-      this.bell(hz(SCALE[(count - 1) % SCALE.length]), t, 0.1);
+      this.bell(hz(this.song.scale[(count - 1) % this.song.scale.length]), t, 0.1);
       const tone = this.burst(t, "bandpass", 500, 1.4, 0.3, 0.5, this.sfx);
       tone.frequency.setValueAtTime(420, t);
       tone.frequency.exponentialRampToValueAtTime(3400, t + 0.24);
@@ -486,7 +578,7 @@ export class Sound {
       s.start(t);
       s.stop(t + 4.4);
       this.tone(98, 0.36, 1.9, "sine", t + 3.7, this.sfx, 36);
-      [62, 69, 74, 77, 81].forEach((n, i) => this.bell(hz(n), t + 3.75 + i * 0.09, 0.06));
+      this.song.chords[0].notes.forEach((n, i) => this.bell(hz(n + 12), t + 3.75 + i * 0.09, 0.06));
     });
   }
 

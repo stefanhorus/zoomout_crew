@@ -560,14 +560,50 @@
   background: rgb(255 74 43 / 0.35);
 }
 
-/* Gradațiile stick-urilor, ca pe inelul de zoom */
+/* O scenă din afara listei: se poate filma, dar nu e cerută */
+.game-pin[data-extra] .game-pin-mark {
+  width: 7px;
+  height: 7px;
+  left: -3.5px;
+  top: -3.5px;
+}
+
+/* Chenarul: deschis la culoare cât te apropii, roșu cât se filmează */
+.game-frame {
+  color: rgb(242 238 230 / 0.8);
+  transition:
+    color 0.2s,
+    opacity 0.2s;
+}
+
+.game-frame[data-rolling] {
+  color: var(--color-rec);
+}
+
+.game-frame-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Mișcarea cerută, sub chenar */
+.game-move {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.55rem 0.95rem;
+}
+
+/* Gradațiile joystickului, ca pe inelul de zoom */
 .game-ring {
   background: repeating-conic-gradient(from -0.6deg, rgb(242 238 230 / 0.55) 0 1.2deg, transparent 1.2deg 15deg);
   mask-image: radial-gradient(closest-side, transparent 86%, #000 87%);
 }
 
 .game-stick {
-  opacity: 0.62;
+  opacity: 0.72;
   transition: opacity 0.25s;
 }
 
@@ -575,22 +611,59 @@
   opacity: 1;
 }
 
+/* Săgețile din dreapta: sus și jos */
+.game-lift {
+  display: grid;
+  width: 76px;
+  height: 76px;
+  place-items: center;
+  border: 1px solid rgb(242 238 230 / 0.5);
+  border-radius: 999px;
+  background: rgb(10 10 11 / 0.28);
+  color: var(--color-paper);
+  opacity: 0.8;
+  transition:
+    background-color 0.12s,
+    color 0.12s,
+    transform 0.12s,
+    opacity 0.12s;
+}
+
+.game-lift[data-on] {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  opacity: 1;
+  transform: scale(1.06);
+}
+
 /* Telefonul ținut pe lat: ecranul e prea scund pentru titlul mare și legendă */
 @media (max-height: 500px) and (orientation: landscape) {
-  .game-start h1 {
-    margin-top: 0.5rem;
-    font-size: 2.9rem;
-  }
-
-  .game-start h1 ~ div {
-    margin-top: 0.75rem;
-  }
-
-  .game-start h1 ~ div > div > div {
-    margin-top: 0.9rem;
-  }
-
+  .game-kicker,
   .game-legend {
     display: none;
+  }
+
+  .game-start h1 {
+    margin-top: 0;
+    font-size: 2.5rem;
+  }
+
+  .game-start-row {
+    margin-top: 0.5rem;
+  }
+
+  .game-start-row p {
+    max-width: none;
+    margin-top: 0.35rem;
+    font-size: 0.875rem;
+  }
+
+  .game-actions {
+    margin-top: 0.7rem;
+  }
+
+  .game-lift {
+    width: 70px;
+    height: 70px;
   }
 }

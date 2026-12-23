@@ -1,0 +1,20 @@
+{
+  "id": "/game",
+  "name": "Golden Hour, a drone game by Zoomout_crew",
+  "short_name": "Golden Hour",
+  "description": "One battery. One golden hour. Fly the drone and film scenes from real Zoomout_crew films.",
+  "lang": "en",
+  "start_url": "/game",
+  "scope": "/game",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0a0a0b",
+  "theme_color": "#0a0a0b",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "/assets/v2/game/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/v2/game/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/v2/game/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

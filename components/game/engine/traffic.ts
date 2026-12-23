@@ -1,18 +1,24 @@
 import * as THREE from "three";
-import { Builder } from "./builder";
-import { ROAD_CAR, ROAD_MID, canalEdge, polar } from "./layout";
+import { Builder, LIGHT } from "./builder";
+import { sign } from "./city-kit";
+import { ROAD_CAR, ROAD_MID, canalEdge, place, polar, type PlaceId } from "./layout";
 import { DEG, TAU, rng } from "./math";
-import { car, roadHeight } from "./scenes";
+import { car, roadHeight } from "./props";
 import { litMaterial, type Uniforms } from "./shaders";
 
-// Viața din jur: mașini pe inel și parcate, bărci cu pânze, păsări, baloane cu aer cald
+// Viața din jur: mașini pe inel și parcate, bărci cu pânze, păsări, baloane cu aer cald, dirijabilul
 
-const PAINT = ["#e9e2d5", "#b93a28", "#3f5a78", "#2b2b30", "#c9a24a", "#7d8790", "#d9d2c4", "#4c6b52", "#8a3f33"];
+const PAINT: Record<PlaceId, string[]> = {
+  cluj: ["#e9e2d5", "#b93a28", "#3f5a78", "#2b2b30", "#c9a24a", "#7d8790", "#d9d2c4", "#4c6b52", "#8a3f33"],
+  london: ["#1b1b1f", "#1b1b1f", "#1b1b1f", "#26262b", "#e9e2d5", "#7d8790", "#3f5a78", "#8a3f33"],
+  west: ["#e9e2d5", "#c8452c", "#3aa0a0", "#e0a83a", "#d9d2c4", "#7fb0c4", "#2b2b30", "#c97a5c"],
+};
 
 export class Traffic {
   readonly group = new THREE.Group();
   private cars: THREE.InstancedMesh;
-  private lanes: Array<{ deg: number; dir: number; speed: number }> = [];
+  private lanes: Array<{ deg: number; dir: number; speed: number; rad: number }> = [];
+  private blimp: THREE.Mesh | null = null;
   private boats: THREE.InstancedMesh;
   private birds: THREE.InstancedMesh;
   private balloons: THREE.InstancedMesh;
@@ -37,9 +43,15 @@ export class Traffic {
     }
     const moving = 16;
     this.cars = new THREE.InstancedMesh(cb.build(), lit, moving + parked.length);
-    for (let i = 0; i < moving; i++) this.lanes.push({ deg: (i / moving) * 360 + r.range(-6, 6), dir: i % 2 ? 1 : -1, speed: i % 2 ? 19 : 17 });
+    // la Londra se merge pe stânga
+    const side = place === "london" ? -1 : 1;
+    const speed = { cluj: [17, 19], london: [10, 14], west: [15, 18] }[place]; // [spre dreapta pe hartă, invers]: ca vehiculul filmat
+    for (let i = 0; i < moving; i++) {
+      const dir = i % 2 ? 1 : -1;
+      this.lanes.push({ deg: (i / moving) * 360 + r.range(-6, 6), dir, speed: speed[i % 2], rad: ROAD_CAR + dir * side * 2.7 });
+    }
     parked.forEach(([x, z, yaw], i) => this.cars.setMatrixAt(moving + i, this.m.compose(this.p.set(x, 0.04, z), this.q.setFromEuler(this.e.set(0, yaw, 0)), this.one)));
-    for (let i = 0; i < moving + parked.length; i++) this.cars.setColorAt(i, new THREE.Color(r.pick(PAINT)));
+    for (let i = 0; i < moving + parked.length; i++) this.cars.setColorAt(i, new THREE.Color(r.pick(PAINT[place])));
     this.cars.frustumCulled = false;
 
     const sail = new Builder();
@@ -74,14 +86,37 @@ export class Traffic {
     this.balloons = new THREE.InstancedMesh(bb.build(), lit, 4);
     ["#ff4a2b", "#e2a33c", "#3f7f92", "#ff4a2b"].forEach((c, i) => this.balloons.setColorAt(i, new THREE.Color(c)));
     this.balloons.frustumCulled = false;
-    this.group.add(this.cars, this.boats, this.birds, this.balloons);
+    this.group.add(this.cars, this.boats, this.birds);
+    if (place !== "london") this.group.add(this.balloons);
+    if (place !== "cluj") {
+      // dirijabilul, cu numele pe burtă
+      const z = new Builder();
+      const n = 18;
+      const hull = (k: number) => 7.4 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.04 + k * 0.96)), 0.62);
+      for (let i = 0; i < n; i++) z.rotate("z", -Math.PI / 2, () => z.cyl(0, -20 + (40 * i) / n, 0, Math.max(0.3, hull(i / n)), 40 / n + 0.02, { c: i < 2 || i > 15 ? "#ff4a2b" : "#ece5d8" }, 18, hull((i + 1) / n) / Math.max(0.3, hull(i / n))));
+      for (let k = 0; k < 4; k++) z.rotate("x", (k * Math.PI) / 2 + Math.PI / 4, () => z.box(-17.4, 1.2, 0, 5, 7.6, 0.4, { c: "#ff4a2b" }, 0.7));
+      z.box(1, -9.2, 0, 7, 2.2, 2.8, { c: "#26262b" }, 1.1);
+      for (const s of [1, -1]) z.at(0.5, -1.7, 0, () => sign(z, "ZOOMOUT", [7.28, 0, 0], 0.62, { c: "#ff4a2b", kind: LIGHT, power: 0.75 }, 0.5), (-s * Math.PI) / 2);
+      this.blimp = new THREE.Mesh(z.build(), lit);
+      this.group.add(this.blimp);
+    }
   }
 
-  update(time: number, dt: number) {
+  // `clear` = vehiculele filmate de pe inel; mașinile din spatele lor încetinesc, cele din față se depărtează
+  update(time: number, dt: number, clear: THREE.Vector3[]) {
     const { m, q, e, p } = this;
     this.lanes.forEach((l, i) => {
-      l.deg = (l.deg + ((l.dir * l.speed * dt) / ROAD_CAR) / DEG + 360) % 360;
-      const rad = ROAD_CAR + (l.dir > 0 ? 2.7 : -2.7);
+      const rad = l.rad;
+      const here = polar(l.deg, rad);
+      let pace = 1;
+      for (const c of clear) {
+        const gap = Math.hypot(c.x - here.x, c.z - here.z);
+        if (gap > 26 || Math.abs(Math.hypot(c.x, c.z) - rad) > 2.6) continue;
+        const next = polar(l.deg + l.dir, rad);
+        pace = Math.hypot(c.x - next.x, c.z - next.z) < gap ? 0.35 * (gap / 26) : 1.7;
+        if (gap < 9) pace = pace < 1 ? -1.6 : 3; // după o tură nouă poate apărea chiar peste ea
+      }
+      l.deg = (l.deg + ((l.dir * l.speed * pace * dt) / ROAD_CAR) / DEG + 360) % 360;
       const v = polar(l.deg, rad);
       const w = polar(l.deg + l.dir * 0.5, rad);
       const y = roadHeight(v.x, v.z);
@@ -106,6 +141,11 @@ export class Traffic {
       this.birds.setMatrixAt(i, m.compose(p, q.setFromEuler(e), new THREE.Vector3(b.s, b.s, b.s)));
     });
     this.birds.instanceMatrix.needsUpdate = true;
+    if (this.blimp) {
+      const a = time * 0.018 + 2.2;
+      this.blimp.position.set(Math.cos(a) * 215, 104 + Math.sin(time * 0.2) * 3, -Math.sin(a) * 190);
+      this.blimp.rotation.set(0, Math.atan2(Math.cos(a) * 190, -Math.sin(a) * 215), Math.sin(time * 0.17) * 0.03, "YZX");
+    }
     const at = [[-330, 104, -170], [-392, 74, 96], [120, 128, -380], [-60, 96, 372]];
     at.forEach(([x, y, z], i) => {
       p.set(x + Math.sin(time * 0.03 + i) * 14, y + Math.sin(time * 0.16 + i * 2) * 4, z + Math.cos(time * 0.028 + i) * 14);

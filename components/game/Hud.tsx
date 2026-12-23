@@ -6,11 +6,13 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { EASE } from "../motion/ease";
 import { Rich } from "../motion/rich";
 import type { Hud as HudState, ShotResult } from "./engine/game";
-import { SHOTS, type ShotId } from "./engine/shots";
-import { ArrowIcon, MoonIcon, SunIcon } from "./icons";
+import type { PlaceId } from "./engine/layout";
+import { shotInfo, shotsIn, type Move, type Order } from "./engine/shots";
+import { ArrowIcon, CheckIcon, MoonIcon, MoveIcon, SunIcon } from "./icons";
 
-// Vizorul din timpul zborului: REC și timecode, busola cu direcția scenelor, bateria, ora de aur, rola cu cadrele prinse
-// și chenarul care ține subiectul. Valorile se scriu direct în DOM la fiecare cadru, fără randări React.
+// Vizorul din timpul zborului: REC și timecode, busola cu direcția scenelor, bateria, ora de aur, lista cu cadrele turei
+// și chenarul care ține subiectul, cu mișcarea de cameră cerută sub el. Valorile se scriu direct în DOM la fiecare cadru,
+// fără randări React.
 
 export interface HudHandle {
   update: (hud: HudState) => void;
@@ -19,6 +21,7 @@ export interface HudHandle {
 const pad = (value: number) => String(value).padStart(2, "0");
 const wrap = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
 const TAPE = 3; // pixeli pe grad, la busolă
+const MOVES: Move[] = ["orbit", "push", "pull", "rise", "top", "follow"];
 const CORNERS = [
   "left-0 top-0 border-l-2 border-t-2",
   "right-0 top-0 border-r-2 border-t-2",
@@ -34,6 +37,8 @@ const EDGES = [
 
 interface HudProps {
   ref: Ref<HudHandle>;
+  place: PlaceId;
+  list: Order[]; // cadrele cerute în tura asta
   shots: ShotResult[];
   latest: ShotResult | null; // cadrul abia prins, arătat mare câteva secunde
   bonus: { id: number; text: string } | null;
@@ -41,8 +46,9 @@ interface HudProps {
   touch: boolean;
 }
 
-export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
+export function Hud({ ref, place, list, shots, latest, bonus, hint, touch }: HudProps) {
   const { t } = useLanguage();
+  const scenes = shotsIn(place);
   const root = useRef<HTMLDivElement>(null);
   const el = useRef<Record<string, HTMLElement | null>>({});
   const set = (name: string) => (node: HTMLElement | null) => {
@@ -65,8 +71,8 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
 
       const frames = Math.floor(hud.seconds * 25);
       text("time", `${pad(Math.floor(frames / 1500))}:${pad(Math.floor(frames / 25) % 60)}:${pad(frames % 25)}`);
-      flag("status", "data-rec", hud.rec.on);
-      text("statusText", hud.rec.on ? t("game.rec") : t("game.standby"));
+      flag("status", "data-rec", hud.rec.rolling);
+      text("statusText", hud.rec.rolling ? t("game.rec") : t("game.standby"));
       text("altitude", `${hud.altitude.toFixed(0)} m`);
       text("speed", `${hud.speed.toFixed(0)} m/s`);
       text("score", hud.score.toLocaleString("en-US"));
@@ -89,21 +95,23 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
       });
 
       // scenele rămase: semnul din peisaj și cel de pe busolă
-      for (const { id } of SHOTS) {
+      for (const { id } of scenes) {
         const m = hud.markers.find((x) => x.id === id);
         const pin = e[`pin-${id}`];
         const tick = e[`tick-${id}`];
         if (tick) {
-          tick.style.opacity = m ? "1" : "0";
+          tick.style.opacity = m?.listed ? "1" : "0";
           if (m) tick.style.transform = `translateX(${(wrap(m.bearing - hud.heading) * TAPE).toFixed(1)}px) translateX(-50%)`;
           tick.toggleAttribute("data-main", Boolean(m?.main));
         }
         if (!pin) continue;
         const shown = Boolean(m?.visible) && !(hud.rec.on && hud.rec.id === id);
-        pin.style.opacity = shown ? (m!.main ? "1" : m!.distance < 260 ? "0.7" : "0.35") : "0";
+        pin.style.opacity = shown ? (m!.main ? "1" : !m!.listed ? "0.6" : m!.distance < 260 ? "0.7" : "0.35") : "0";
         if (m && shown) {
           pin.style.transform = `translate(${(m.x * W).toFixed(1)}px, ${(m.y * H).toFixed(1)}px)`;
           pin.toggleAttribute("data-main", m.main);
+          pin.toggleAttribute("data-extra", !m.listed);
+          text(`name-${id}`, m.listed ? t(`game.shot.${id}`) : t("game.broll"));
           text(`far-${id}`, `${Math.round(m.distance)} m`);
         }
       }
@@ -146,15 +154,25 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
           node.style.transform = `translate(${(f.x - f.w / 2).toFixed(1)}px, ${(f.y - f.h / 2).toFixed(1)}px)`;
           node.style.width = `${f.w.toFixed(1)}px`;
           node.style.height = `${f.h.toFixed(1)}px`;
+          node.toggleAttribute("data-rolling", r.rolling);
           text("frameName", t(`game.shot.${r.id}`));
-          if (e.perfect) e.perfect.style.opacity = r.perfect ? "1" : "0";
+          if (e.perfect) e.perfect.style.display = r.perfect ? "" : "none";
+          const done = r.moved >= 1;
+          for (const side of ["a", "b"]) {
+            text(`moveText-${side}`, !r.rolling ? t("game.closer") : done ? t("game.directed") : t(`game.move.${r.move}`));
+            for (const move of MOVES) {
+              const icon = e[`move-${move}-${side}`];
+              if (icon) icon.style.display = r.rolling && !done && r.move === move ? "" : "none";
+            }
+            const check = e[`moveDone-${side}`];
+            if (check) check.style.display = r.rolling && done ? "" : "none";
+          }
+          if (e.moved) e.moved.style.clipPath = `inset(0 ${((1 - (r.rolling ? r.moved : 0)) * 100).toFixed(1)}% 0 0 round 999px)`;
         }
         if (e.progress) e.progress.style.transform = `scaleX(${r.progress.toFixed(3)})`;
       }
     },
   }));
-
-  const taken = (id: ShotId) => shots.find((s) => s.id === id);
 
   return (
     <div ref={root} className="pointer-events-none absolute inset-0 select-none overflow-hidden text-paper [text-shadow:0_1px_10px_rgb(10_10_11/0.55)]">
@@ -190,7 +208,7 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
                 {name}
               </span>
             ))}
-            {SHOTS.map(({ id }) => (
+            {scenes.map(({ id }) => (
               <span key={id} ref={set(`tick-${id}`)} className="game-tick absolute left-1/2 top-0 opacity-0" />
             ))}
             <span className="absolute left-1/2 top-0 h-3.5 w-px bg-paper" />
@@ -218,16 +236,15 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
             </span>
           </div>
 
-          {/* rola: câte un cadru pentru fiecare scenă */}
+          {/* lista turei: câte un cadru pentru fiecare scenă cerută */}
           <div
-            className={`absolute flex gap-1 ${
-              touch ? "inset-x-0 top-[62px] justify-between landscape:inset-x-[27%] landscape:top-1" : "bottom-2.5 left-2.5 gap-1.5"
-            }`}
+            className={`absolute flex gap-1 ${touch ? "inset-x-0 top-[62px] landscape:inset-x-[27%] landscape:top-1" : "bottom-2.5 left-2.5 gap-1.5"}`}
           >
-            {SHOTS.map(({ id, light }) => {
-              const shot = taken(id);
+            {list.map(({ id }) => {
+              const shot = shots.find((s) => s.id === id);
+              const { light } = shotInfo(id);
               return (
-                <span key={id} className={`relative block aspect-[3/2] overflow-hidden rounded-[4px] border border-paper/35 bg-ink/35 ${touch ? "w-[11.4%]" : "w-[clamp(44px,4.4vw,66px)]"}`}>
+                <span key={id} className={`relative block aspect-[3/2] overflow-hidden rounded-[4px] border border-paper/35 bg-ink/35 ${touch ? "min-w-0 flex-1" : "w-[clamp(44px,4.4vw,66px)]"}`}>
                   {!shot && light !== "any" && (
                     <span className="absolute inset-0 grid place-items-center text-paper/55">
                       {light === "sun" ? <SunIcon className="h-3 w-3 md:h-3.5 md:w-3.5" /> : <MoonIcon className="h-3 w-3 md:h-3.5 md:w-3.5" />}
@@ -243,6 +260,7 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
                       transition={{ duration: 0.7, ease: EASE, delay: 1.5 }}
                     />
                   )}
+                  {shot?.directed && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[#ffb469] md:right-1 md:top-1" />}
                 </span>
               );
             })}
@@ -259,11 +277,11 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
       </div>
 
       {/* semnele scenelor, în peisaj */}
-      {SHOTS.map(({ id }) => (
+      {scenes.map(({ id }) => (
         <div key={id} ref={set(`pin-${id}`)} className="game-pin absolute left-0 top-0 opacity-0 transition-opacity duration-300 will-change-transform">
           <span className="game-pin-mark" />
           <span className="absolute left-4 top-0 flex -translate-y-1/2 items-baseline gap-1.5 whitespace-nowrap text-[13px] font-semibold">
-            {t(`game.shot.${id}`)}
+            <span ref={set(`name-${id}`)}>{t(`game.shot.${id}`)}</span>
             <span ref={set(`far-${id}`)} className="text-[11px] font-medium tabular-nums text-paper/70" />
           </span>
         </div>
@@ -278,21 +296,30 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
         </div>
       </div>
 
-      {/* chenarul de filmare */}
-      <div ref={set("frame")} className="absolute left-0 top-0 opacity-0 transition-opacity duration-200 will-change-transform">
+      {/* chenarul de filmare; dedesubt, mișcarea cerută, care se umple pe măsură ce o faci */}
+      <div ref={set("frame")} className="game-frame absolute left-0 top-0 opacity-0 transition-opacity duration-200 will-change-transform">
         {CORNERS.map((corner) => (
-          <span key={corner} className={`absolute h-5 w-5 border-rec md:h-7 md:w-7 ${corner}`} />
+          <span key={corner} className={`absolute h-5 w-5 border-current md:h-7 md:w-7 ${corner}`} />
         ))}
-        <p className="absolute -top-7 left-0 flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold md:text-sm">
-          <span className="rec-dot" />
+        <p className="absolute -top-7 left-0 flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold text-paper md:text-sm">
+          <span className="game-frame-dot" />
           <span ref={set("frameName")} />
+          <span ref={set("perfect")} className="text-[#ffb469]">
+            <SunIcon className="h-4 w-4" />
+          </span>
         </p>
         <span className="absolute -bottom-4 left-0 h-[3px] w-full overflow-hidden rounded-full bg-paper/30">
           <span ref={set("progress")} className="block h-full w-full origin-left bg-rec" />
         </span>
-        <span ref={set("perfect")} className="absolute -bottom-10 left-0 flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[#ffb469] opacity-0">
-          <SunIcon className="h-3.5 w-3.5" /> {t("game.perfect")}
-        </span>
+        {/* același text de două ori: deschis pe negru și, peste el, negru pe galben, tăiat la cât s-a făcut din mișcare */}
+        <p className="absolute -bottom-[60px] left-1/2 -translate-x-1/2 whitespace-nowrap text-[13px] font-semibold leading-none [text-shadow:none] md:-bottom-[68px] md:text-[15px]">
+          <span className="game-move bg-ink/75 text-paper">
+            <MoveLabel set={set} side="a" />
+          </span>
+          <span ref={set("moved")} aria-hidden className="game-move absolute inset-0 bg-[#ffb469] text-ink" style={{ clipPath: "inset(0 100% 0 0 round 999px)" }}>
+            <MoveLabel set={set} side="b" />
+          </span>
+        </p>
       </div>
 
       <p ref={set("signal")} className="absolute left-1/2 top-[30%] -translate-x-1/2 whitespace-nowrap rounded-full bg-ink/70 px-4 py-2 text-sm font-semibold opacity-0 transition-opacity duration-200">
@@ -317,7 +344,9 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
             <figcaption className="flex items-end justify-between gap-2 px-1 pb-0.5 pt-1.5 md:pt-2">
               <span className="min-w-0">
                 <span className="block truncate font-display text-[13px] font-semibold leading-tight tracking-tight md:text-base">{t(`game.shot.${latest.id}`)}</span>
-                <span className="block text-[11px] leading-tight text-ink/65 md:text-[13px]">{latest.grade}</span>
+                <span className="block truncate text-[11px] leading-tight text-ink/65 md:text-[13px]">
+                  {[latest.listed ? "" : t("game.broll"), latest.directed ? t("game.directed") : latest.grade].filter(Boolean).join(", ")}
+                </span>
               </span>
               <span className="font-display text-base font-semibold leading-none tabular-nums md:text-xl">+{latest.points}</span>
             </figcaption>
@@ -355,5 +384,21 @@ export function Hud({ ref, shots, latest, bonus, hint, touch }: HudProps) {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function MoveLabel({ set, side }: { set: (name: string) => (node: HTMLElement | null) => void; side: "a" | "b" }) {
+  return (
+    <>
+      {MOVES.map((move) => (
+        <span key={move} ref={set(`move-${move}-${side}`)} style={{ display: "none" }}>
+          <MoveIcon move={move} className="h-4 w-4 md:h-[18px] md:w-[18px]" />
+        </span>
+      ))}
+      <span ref={set(`moveDone-${side}`)} style={{ display: "none" }}>
+        <CheckIcon className="h-4 w-4 md:h-[18px] md:w-[18px]" />
+      </span>
+      <span ref={set(`moveText-${side}`)} />
+    </>
   );
 }

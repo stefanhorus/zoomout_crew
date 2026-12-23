@@ -11,6 +11,7 @@ export const NIGHT_LIGHT = 3;
 export const LIGHT = 4;
 export const LEAVES = 5;
 export const PAINTED = 6;
+export const CHROME = 7;
 
 export interface Look {
   c: string; // culoarea
@@ -275,6 +276,26 @@ export class Builder {
         this.fx.push(x, 0, 0, kind);
       }
     }
+  }
+
+  // Același model, tăiat în pătrate de `size` metri: ce nu e în cadru nu se mai desenează
+  chunks(size: number): THREE.BufferGeometry[] {
+    const cells = new Map<string, Builder>();
+    for (let i = 0; i < this.pos.length; i += 9) {
+      const x = (this.pos[i] + this.pos[i + 3] + this.pos[i + 6]) / 3;
+      const z = (this.pos[i + 2] + this.pos[i + 5] + this.pos[i + 8]) / 3;
+      const key = `${Math.floor(x / size)},${Math.floor(z / size)}`;
+      let cell = cells.get(key);
+      if (!cell) cells.set(key, (cell = new Builder()));
+      for (let k = 0; k < 9; k++) {
+        cell.pos.push(this.pos[i + k]);
+        cell.nor.push(this.nor[i + k]);
+        cell.col.push(this.col[i + k]);
+      }
+      const f = (i / 3) * 4;
+      for (let k = 0; k < 12; k++) cell.fx.push(this.fx[f + k]);
+    }
+    return [...cells.values()].map((c) => c.build());
   }
 
   build() {

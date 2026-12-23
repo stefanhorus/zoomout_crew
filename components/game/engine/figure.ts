@@ -10,6 +10,7 @@ export interface Outfit {
   hair?: string;
   style?: "short" | "long" | "bun" | "none";
   cap?: string;
+  hat?: string; // pălărie de cowboy
   top: string;
   sleeves?: string; // antebrațele; implicit pielea
   pants: string;
@@ -111,6 +112,11 @@ function head(b: Builder, o: Outfit, skin: string) {
     b.cyl(-0.01, y + 0.06, 0, 0.148, 0.11, { c: o.cap }, 10, 0.86);
     b.box(0.17, y + 0.06, 0, 0.17, 0.02, 0.2, { c: o.cap });
   }
+  if (o.hat) {
+    b.cyl(-0.01, y + 0.075, 0, 0.27, 0.022, { c: o.hat }, 14, 0.94);
+    b.cyl(-0.01, y + 0.09, 0, 0.142, 0.16, { c: o.hat }, 10, 0.74);
+    b.cyl(-0.01, y + 0.095, 0, 0.147, 0.03, { c: "#2b211c" }, 10);
+  }
   if (o.phones) {
     for (const s of [1, -1]) b.rotate("x", Math.PI / 2, () => b.cyl(-0.005, 0.12 * s - (s < 0 ? 0.05 : 0), -y, 0.062, 0.05, { c: "#17171a" }, 9));
     for (let i = 0; i < 6; i++) {
@@ -187,6 +193,19 @@ export class Puppet {
     }
   }
 }
+
+// Unghiurile unui braț sau picior care trebuie să ajungă într-un punct (dx, dy față de umăr / șold): pedale, ghidon, volan
+export function limbTo(kind: "arm" | "leg", dx: number, dy: number, spread = 4): Limb {
+  const [a, b] = kind === "arm" ? [UPPER, FORE] : [THIGH, SHIN];
+  const d = Math.min(Math.hypot(dx, dy), (a + b) * 0.999);
+  const inner = Math.acos((a * a + d * d - b * b) / (2 * a * d));
+  const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b))));
+  const line = Math.atan2(dx, -dy);
+  // genunchiul se îndoaie în față, cotul în spate
+  return [(line + (kind === "leg" ? inner : -inner)) / DEG, spread, bend / DEG];
+}
+// Umărul unui personaj aplecat, față de bazin
+export const shoulderAt = (lean: number): [number, number] => [Math.sin(lean * DEG) * SHOULDER, Math.cos(lean * DEG) * SHOULDER];
 
 export const mixPose = (a: Pose, b: Pose, k: number): Pose => {
   const n = (x = 0, y = 0) => x + (y - x) * k;

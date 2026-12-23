@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { COMMON, type Uniforms } from "./shaders";
-import { TAU } from "./math";
+import type { Rng } from "./math";
 
 // Efecte: raze de lumină, abur și scântei, apa cascadei, peretele cu leduri din club, strălucirea de pe jos.
 
@@ -48,6 +48,13 @@ export class Beams {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 12;
   }
+  // rezervă `n` raze pentru o scenă și întoarce prima
+  take(n: number) {
+    const first = this.used;
+    this.used += n;
+    return first;
+  }
+  private used = 0;
   // yaw/pitch în radiani; pitch 0 = orizontal, -π/2 = în jos
   set(i: number, from: THREE.Vector3, yaw: number, pitch: number, length: number, radius: number, color: string, power: number) {
     this.dir.set(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw) * Math.cos(pitch));
@@ -253,4 +260,110 @@ export function crowdGeometry(b: import("./builder").Builder, arms: "down" | "up
   }
 }
 
-export { TAU };
+// Fum luminat, care plutește într-un volum (cluburi, focuri)
+export function mist(
+  puffs: Puffs, r: Rng, world: (x: number, y: number, z: number) => THREE.Vector3,
+  area: { x: [number, number]; y: [number, number]; z: [number, number] }, count: number, color: string, alpha: number
+) {
+  for (let i = 0; i < count; i++) {
+    const o = world(r.range(...area.x), r.range(...area.y), r.range(...area.z));
+    puffs.add([o.x, o.y, o.z], [r.range(-0.5, 0.5), r.range(0.3, 0.9), r.range(-0.5, 0.5)], { phase: r.next(), life: r.range(5, 9), from: 4, to: 11, color, alpha, glow: true });
+  }
+}
+
+
+// ---------------- dâra de spumă din spatele unei bărci: două benzi care se depărtează și se destramă
+export class Wake {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private position: THREE.BufferAttribute;
+  constructor(private count: number, private width: number, u: Uniforms) {
+    const g = new THREE.BufferGeometry();
+    const age: number[] = [];
+    const index: number[] = [];
+    // pe rând: banda din stânga (margine, margine), clocotul din mijloc, banda din dreapta
+    for (let i = 0; i < count; i++) for (let k = 0; k < 6; k++) age.push(i / (count - 1), k % 2, k >> 1);
+    for (let i = 0; i < count - 1; i++) for (let k = 0; k < 3; k++) {
+      const a = i * 6 + k * 2;
+      index.push(a, a + 1, a + 6, a + 1, a + 7, a + 6);
+    }
+    this.position = new THREE.BufferAttribute(new Float32Array(count * 18), 3).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute("position", this.position);
+    g.setAttribute("age", new THREE.Float32BufferAttribute(age, 3));
+    g.setIndex(index);
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: u,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: "attribute vec3 age; varying vec3 vA, vW; void main() { vA = age; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }",
+      fragmentShader: /* glsl */ `
+        ${COMMON}
+        varying vec3 vA, vW;
+        void main() {
+          float n = texture(uNoise, vW.xz * .055).b * .6 + texture(uNoise, vW.xz * .16 + .3).b * .4;
+          float across = 1. - abs(vA.y * 2. - 1.);
+          float mid = step(.5, vA.z) * step(vA.z, 1.5);
+          float k = across * mix(1., .55, mid) * (1. - vA.x) + (n - .5) * .9 - vA.x * mix(.12, .5, mid);
+          float a = smoothstep(.12, .42, k) * smoothstep(1., .8, vA.x);
+          vec3 c = vec3(.93, .97, .98) * (uSkyAmb * .85 + uSunCol * .3 * uShadowOn);
+          gl_FragColor = vec4(withFog(c, vW), a * .92);
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 3;
+  }
+  // `at(d)` = unde era barca acum `d` metri
+  update(at: (back: number) => { x: number; z: number; yaw: number }, gap: number, y: number) {
+    const p = this.position;
+    for (let i = 0; i < this.count; i++) {
+      const q = at(i * gap);
+      const age = i / (this.count - 1);
+      const w = this.width;
+      const far = w * (0.42 + age * 3.1);
+      const near = far - w * (0.5 + age * 0.9);
+      const [sx, sz] = [Math.sin(q.yaw), Math.cos(q.yaw)];
+      [-far, -near, -w * 0.5, w * 0.5, near, far].forEach((side, k) => p.setXYZ(i * 6 + k, q.x + sx * side, y, q.z + sz * side));
+    }
+    p.needsUpdate = true;
+  }
+}
+
+// ---------------- stropi: puncte moi, așezate de cel care le folosește
+export class Spray {
+  readonly mesh: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private p: THREE.BufferAttribute;
+  private s: THREE.BufferAttribute;
+  constructor(readonly count: number, u: Uniforms) {
+    const g = new THREE.BufferGeometry();
+    this.p = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.s = new THREE.BufferAttribute(new Float32Array(count * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute("position", this.p);
+    g.setAttribute("size", this.s);
+    this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: u,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        attribute vec2 size;
+        uniform float uPx, uShadowOn;
+        uniform vec3 uSkyAmb, uSunCol;
+        varying vec4 vC;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.);
+          gl_PointSize = min(size.x * uPx / max(-mv.z, .1), 260.);
+          vC = vec4(vec3(.95, .98, 1.) * (uSkyAmb * .9 + uSunCol * .3 * uShadowOn), size.y);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: "precision highp float; varying vec4 vC; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vC.rgb, vC.a * pow(max(1. - r, 0.), 1.3)); }",
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 11;
+  }
+  set(i: number, x: number, y: number, z: number, size: number, alpha: number) {
+    this.p.setXYZ(i, x, y, z);
+    this.s.setXY(i, size, alpha);
+  }
+  commit() {
+    this.p.needsUpdate = this.s.needsUpdate = true;
+  }
+}
