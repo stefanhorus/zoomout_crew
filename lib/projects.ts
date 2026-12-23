@@ -55,7 +55,80 @@ export interface Project {
   hidden?: boolean;
 }
 
+// Ordinea de aici e ordinea de pe site: Portfolio, secțiunea de pe homepage, linkurile anterior/următor și sitemap.
+// Primele 11, până la Panoramic 360 inclusiv, sunt puse de user (23 dec 2026); restul au rămas ca înainte.
 const ALL_PROJECTS: Project[] = [
+  {
+    id: 22,
+    slug: "on-the-block",
+    key: "portfolio.project22", // on the block, cluj: reel-ul aniversării de 10 ani, 11 dec 2026 (al patrulea cont Mux)
+    categories: ["events"],
+    // logo-ul alb e scos din două afișe @ontheblock_: globul din cel de 29.10 (instagram.com/p/DeMfslSIHtd), literele din
+    // cel de 27.02 (instagram.com/p/DUV_S4rjLv5). Marginile zimțate ale literelor fac parte din logo
+    overlayLogo: withBasePath("/assets/brands/white/ontheblock.png"),
+    // exportul userului, projects/Reels/ON THE BLOCK_V3.mp4 (28,8 s). Coperta: băiatul cu ochelari care arată spre cameră
+    // (16.3). Hover-ul, 15.5-19.5: sala în roșu, băiatul de pe copertă, fata roșcată (cerută de user), cuplul în roșu și
+    // publicul în albastru. După 19.5 vin mai multe flash-uri albe
+    videos: [{ playbackId: "hw4S6TzM6xz6VMcDaf7tznGimzEWELvfaMSCvxru2tA", thumbTime: 16.3, previewStart: 15.5 }],
+  },
+  {
+    id: 14,
+    slug: "welovepng",
+    key: "portfolio.project14", // welovepng (clipul e în al doilea cont Mux, cel din .env.local)
+    categories: ["commercial"],
+    logo: withBasePath("/assets/brands/welovepng.png"),
+    overlayLogo: withBasePath("/assets/brands/white/welovepng.png"),
+    videos: [{ playbackId: "Kq4qczREZagy4ZMILNX5BFwXeBrb2koFITr65SYQcpw", thumbTime: 20.9, landscape: true, preview: "welovepng-promo" }],
+    featured: true,
+  },
+  {
+    id: 13,
+    slug: "one-society",
+    key: "portfolio.project13", // one society (al doilea cont Mux; cele două reel-uri sunt luate de pe Instagram, în 720p)
+    categories: ["commercial"],
+    logo: withBasePath("/assets/brands/onesociety.png"),
+    overlayLogo: withBasePath("/assets/brands/white/onesociety.png"),
+    // Lime bike la 0:16.5, decupat pe mijloc: hanoracul One Society cu Tower Bridge în spate
+    cover: withBasePath("/assets/photos/onesociety-limebike.jpg"),
+    videos: [
+      { playbackId: "t202Ew4ykBTdRUCOOWbEn801eJDKhj9NJDNUs00HpbjXD00", thumbTime: 16, landscape: true, preview: "onesociety-limebike" }, // Lime bike
+      { playbackId: "wQlXWsZMu02MfBrxZyimdpL6KJvWcE2uXwBhOLrmbB00A", thumbTime: 11, landscape: true }, // Londra noaptea
+      { playbackId: "ucb142bFWhqBt00MAwmxpgzlsNgcGRtO9DszKaFJ8euU", thumbTime: 4, landscape: true }, // pista de atletism
+    ],
+  },
+  {
+    id: 20,
+    slug: "ministry-of-sound",
+    key: "portfolio.project20", // barbaro x risqué la ministry of sound, londra (al doilea cont Mux, care e plin: 10 din 10)
+    categories: ["events", "music-videos"],
+    videos: [
+      // reel-ul serii; coperta și hover-ul pornesc de la DJ-ul cu șapca NY la pult (urmează publicul și dansatoarea)
+      { playbackId: "ye3gKVLY2eF9k8wYm58kSLvTbuIWC3RUvmo53wsBX9U", thumbTime: 28.6 },
+      // reel-ul cu Nico Ramírez, de la sosire până la pult
+      { playbackId: "YsVxnZ8JSmK8PpSHmJR5UWPz6wXi00umNRIoWcjXeRJs", thumbTime: 44.5 },
+      // set-ul complet al lui Nico Ramírez (56 min, din 4K convertit la 1080p)
+      { playbackId: "aLHaNy87sJC4uStU1JaKt7QdQeh8RUv8aQJTYU0223KM", thumbTime: 500, landscape: true },
+    ],
+    // pozele de după clipuri, în ordinea cerută de user (2026-11-13): două din ~/Desktop/Barbaro (DSC05947, DSC05950;
+    // originale 4672x7008, adică 2:3) și prima poză din caruselul @barbaro_ldn (instagram.com/p/DcO6QKiiFGv, 3072x4096).
+    // Rama e 3:4, ca poza din carusel; la cele 2:3 se taie câte ~5% sus și jos
+    images: [
+      withBasePath("/assets/photos/barbaro-dj-neon.jpg"), // DJ-ul la pult, sub neonul roșu BARBARO
+      withBasePath("/assets/photos/barbaro-risque-neon.jpg"), // neonurile RISQUÉ, fața cu pălărie și BARBARO deasupra pultului
+      withBasePath("/assets/photos/barbaro-risque-crowd.jpg"), // RISQUÉ și fața cu pălărie, cu publicul în față
+    ],
+    imageAspect: "3 / 4",
+    featured: true,
+  },
+  {
+    id: 15,
+    slug: "haide-hai",
+    key: "portfolio.project15", // mara feat. lurre - haide, hai! (clipul e în al doilea cont Mux)
+    categories: ["music-videos"],
+    cover: "https://i.ytimg.com/vi/FMYPoF7MZXA/maxresdefault.jpg", // thumbnail-ul oficial de pe YouTube
+    videos: [{ playbackId: "M00nUAy00JC01Ro02R0001QtelvwyWrqT9Y01K4AwlFN9USKVQ", thumbTime: 106, landscape: true, preview: "haide-hai" }],
+    featured: true,
+  },
   {
     id: 10,
     slug: "wild-west-tour",
@@ -85,6 +158,27 @@ const ALL_PROJECTS: Project[] = [
       { playbackId: "YWP01aPr3hyTIOBQxa2Lhn92d9q27L7JW700H4MSZWfQw", thumbTime: 35.75, previewStart: 34.3 },
     ],
     // ascuns între 2026-11-11 și 2026-11-12, cât nu avea clipuri; userul l-a pus pe site după ce a văzut logo-ul curățat
+  },
+  {
+    id: 18,
+    slug: "transylvania-sunset",
+    key: "portfolio.project18", // nico ramírez - transylvania sunset (set-ul întreg, în al doilea cont Mux)
+    categories: ["music-videos", "events"],
+    // Cadrul de la 0:20 decupat pe mijloc: decupajul automat Mux alegea difuzorul din stânga, fără DJ
+    cover: withBasePath("/assets/photos/nico-transylvania-sunset.jpg"),
+    videos: [{ playbackId: "eXh14zrJ3KDI3neux2RFOT021Sg3XkpxBISF2JBblsmk", thumbTime: 20, landscape: true, preview: "nico-transylvania-sunset" }],
+    featured: true,
+  },
+  {
+    id: 21,
+    slug: "plan-b",
+    key: "portfolio.project21", // plan b, cluj: reel-ul serii de vineri, 5 dec 2026 (al patrulea cont Mux)
+    categories: ["events"],
+    // B-ul auriu din poza de profil @plan.b.cluj, decupat de pe fundalul cu hieroglife
+    logo: withBasePath("/assets/brands/planb.png"),
+    overlayLogo: withBasePath("/assets/brands/white/planb.png"),
+    videos: [{ playbackId: "XvFBvutt12avurv6ME38wZ7DUkqlhWgUEZq177rABNU", thumbTime: 6 }],
+    featured: true,
   },
   {
     id: 11,
@@ -123,37 +217,13 @@ const ALL_PROJECTS: Project[] = [
     ],
   },
   {
-    id: 13,
-    slug: "one-society",
-    key: "portfolio.project13", // one society (al doilea cont Mux; cele două reel-uri sunt luate de pe Instagram, în 720p)
-    categories: ["commercial"],
-    logo: withBasePath("/assets/brands/onesociety.png"),
-    overlayLogo: withBasePath("/assets/brands/white/onesociety.png"),
-    // Lime bike la 0:16.5, decupat pe mijloc: hanoracul One Society cu Tower Bridge în spate
-    cover: withBasePath("/assets/photos/onesociety-limebike.jpg"),
-    videos: [
-      { playbackId: "t202Ew4ykBTdRUCOOWbEn801eJDKhj9NJDNUs00HpbjXD00", thumbTime: 16, landscape: true, preview: "onesociety-limebike" }, // Lime bike
-      { playbackId: "wQlXWsZMu02MfBrxZyimdpL6KJvWcE2uXwBhOLrmbB00A", thumbTime: 11, landscape: true }, // Londra noaptea
-      { playbackId: "ucb142bFWhqBt00MAwmxpgzlsNgcGRtO9DszKaFJ8euU", thumbTime: 4, landscape: true }, // pista de atletism
-    ],
-  },
-  {
-    id: 14,
-    slug: "welovepng",
-    key: "portfolio.project14", // welovepng (clipul e în al doilea cont Mux, cel din .env.local)
-    categories: ["commercial"],
-    logo: withBasePath("/assets/brands/welovepng.png"),
-    overlayLogo: withBasePath("/assets/brands/white/welovepng.png"),
-    videos: [{ playbackId: "Kq4qczREZagy4ZMILNX5BFwXeBrb2koFITr65SYQcpw", thumbTime: 20.9, landscape: true, preview: "welovepng-promo" }],
-    featured: true,
-  },
-  {
-    id: 15,
-    slug: "haide-hai",
-    key: "portfolio.project15", // mara feat. lurre - haide, hai! (clipul e în al doilea cont Mux)
-    categories: ["music-videos"],
-    cover: "https://i.ytimg.com/vi/FMYPoF7MZXA/maxresdefault.jpg", // thumbnail-ul oficial de pe YouTube
-    videos: [{ playbackId: "M00nUAy00JC01Ro02R0001QtelvwyWrqT9Y01K4AwlFN9USKVQ", thumbTime: 106, landscape: true, preview: "haide-hai" }],
+    id: 3,
+    slug: "panoramic-360",
+    key: "portfolio.project9", // panoramic360
+    categories: ["events", "commercial"],
+    logo: withBasePath("/assets/brands/panoramic360.jpg"),
+    overlayLogo: withBasePath("/assets/brands/white/panoramic360.png"),
+    videos: [{ playbackId: "iQW9j3rKkGubagCrFEPgfWxQtpnzW5PFdTWw00SpAliA", thumbTime: 3 }],
     featured: true,
   },
   {
@@ -178,16 +248,6 @@ const ALL_PROJECTS: Project[] = [
     videos: [{ youtubeId: "w64x8lvIiP8", landscape: true, preview: "rone-damasc-adevar" }],
   },
   {
-    id: 18,
-    slug: "transylvania-sunset",
-    key: "portfolio.project18", // nico ramírez - transylvania sunset (set-ul întreg, în al doilea cont Mux)
-    categories: ["music-videos", "events"],
-    // Cadrul de la 0:20 decupat pe mijloc: decupajul automat Mux alegea difuzorul din stânga, fără DJ
-    cover: withBasePath("/assets/photos/nico-transylvania-sunset.jpg"),
-    videos: [{ playbackId: "eXh14zrJ3KDI3neux2RFOT021Sg3XkpxBISF2JBblsmk", thumbTime: 20, landscape: true, preview: "nico-transylvania-sunset" }],
-    featured: true,
-  },
-  {
     id: 19,
     slug: "geosanu-prrizzaa",
     key: "portfolio.project19", // geo$anu - prrizzaa (clipul e în al doilea cont Mux)
@@ -195,54 +255,6 @@ const ALL_PROJECTS: Project[] = [
     cover: withBasePath("/assets/photos/geosanu-prrizzaa.jpg"), // thumbnail-ul oficial al piesei
     videos: [{ playbackId: "hpB027Kl8fPmSbVKoMSMw7u01qfilw1xxJNr1WPwPyt02M", thumbTime: 148, landscape: true, preview: "geosanu-prrizzaa" }],
     featured: true,
-  },
-  {
-    id: 20,
-    slug: "ministry-of-sound",
-    key: "portfolio.project20", // barbaro x risqué la ministry of sound, londra (al doilea cont Mux, care e plin: 10 din 10)
-    categories: ["events", "music-videos"],
-    videos: [
-      // reel-ul serii; coperta și hover-ul pornesc de la DJ-ul cu șapca NY la pult (urmează publicul și dansatoarea)
-      { playbackId: "ye3gKVLY2eF9k8wYm58kSLvTbuIWC3RUvmo53wsBX9U", thumbTime: 28.6 },
-      // reel-ul cu Nico Ramírez, de la sosire până la pult
-      { playbackId: "YsVxnZ8JSmK8PpSHmJR5UWPz6wXi00umNRIoWcjXeRJs", thumbTime: 44.5 },
-      // set-ul complet al lui Nico Ramírez (56 min, din 4K convertit la 1080p)
-      { playbackId: "aLHaNy87sJC4uStU1JaKt7QdQeh8RUv8aQJTYU0223KM", thumbTime: 500, landscape: true },
-    ],
-    // pozele de după clipuri, în ordinea cerută de user (2026-11-13): două din ~/Desktop/Barbaro (DSC05947, DSC05950;
-    // originale 4672x7008, adică 2:3) și prima poză din caruselul @barbaro_ldn (instagram.com/p/DcO6QKiiFGv, 3072x4096).
-    // Rama e 3:4, ca poza din carusel; la cele 2:3 se taie câte ~5% sus și jos
-    images: [
-      withBasePath("/assets/photos/barbaro-dj-neon.jpg"), // DJ-ul la pult, sub neonul roșu BARBARO
-      withBasePath("/assets/photos/barbaro-risque-neon.jpg"), // neonurile RISQUÉ, fața cu pălărie și BARBARO deasupra pultului
-      withBasePath("/assets/photos/barbaro-risque-crowd.jpg"), // RISQUÉ și fața cu pălărie, cu publicul în față
-    ],
-    imageAspect: "3 / 4",
-    featured: true,
-  },
-  {
-    id: 21,
-    slug: "plan-b",
-    key: "portfolio.project21", // plan b, cluj: reel-ul serii de vineri, 5 dec 2026 (al patrulea cont Mux)
-    categories: ["events"],
-    // B-ul auriu din poza de profil @plan.b.cluj, decupat de pe fundalul cu hieroglife
-    logo: withBasePath("/assets/brands/planb.png"),
-    overlayLogo: withBasePath("/assets/brands/white/planb.png"),
-    videos: [{ playbackId: "XvFBvutt12avurv6ME38wZ7DUkqlhWgUEZq177rABNU", thumbTime: 6 }],
-    featured: true,
-  },
-  {
-    id: 22,
-    slug: "on-the-block",
-    key: "portfolio.project22", // on the block, cluj: reel-ul aniversării de 10 ani, 11 dec 2026 (al patrulea cont Mux)
-    categories: ["events"],
-    // logo-ul alb e scos din două afișe @ontheblock_: globul din cel de 29.10 (instagram.com/p/DeMfslSIHtd), literele din
-    // cel de 27.02 (instagram.com/p/DUV_S4rjLv5). Marginile zimțate ale literelor fac parte din logo
-    overlayLogo: withBasePath("/assets/brands/white/ontheblock.png"),
-    // exportul userului, projects/Reels/ON THE BLOCK_V3.mp4 (28,8 s). Coperta: băiatul cu ochelari care arată spre cameră
-    // (16.3). Hover-ul, 15.5-19.5: sala în roșu, băiatul de pe copertă, fata roșcată (cerută de user), cuplul în roșu și
-    // publicul în albastru. După 19.5 vin mai multe flash-uri albe
-    videos: [{ playbackId: "hw4S6TzM6xz6VMcDaf7tznGimzEWELvfaMSCvxru2tA", thumbTime: 16.3, previewStart: 15.5 }],
   },
   {
     id: 1,
@@ -267,16 +279,6 @@ const ALL_PROJECTS: Project[] = [
       { playbackId: "p1LpNG3CjEe01QQhHDOPG3j5L8kywtmmLSKdJaU51Tjg", thumbTime: 9 },
       { playbackId: "DbdlbHpdu541nz100c9oOc700DsUnduPJ6EkEmNIFCzOo", thumbTime: 12 },
     ],
-    featured: true,
-  },
-  {
-    id: 3,
-    slug: "panoramic-360",
-    key: "portfolio.project9", // panoramic360
-    categories: ["events", "commercial"],
-    logo: withBasePath("/assets/brands/panoramic360.jpg"),
-    overlayLogo: withBasePath("/assets/brands/white/panoramic360.png"),
-    videos: [{ playbackId: "iQW9j3rKkGubagCrFEPgfWxQtpnzW5PFdTWw00SpAliA", thumbTime: 3 }],
     featured: true,
   },
   {
