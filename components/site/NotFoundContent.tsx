@@ -25,6 +25,9 @@ export function NotFoundContent() {
         <Link href="/portfolio" className="btn-ghost">
           {t("notFound.viewPortfolio")} →
         </Link>
+        <Link href="/game" className="btn-ghost">
+          {t("notFound.game")}
+        </Link>
       </div>
     </section>
   );

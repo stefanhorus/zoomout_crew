@@ -47,6 +47,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly',
       priority: 0.6,
     },
+    // Jocul cu drona
+    {
+      url: `${baseUrl}/game`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.5,
+    },
     // Pagina fiecărui proiect din portofoliu (/portfolio/<slug>)
     ...PROJECTS.map((project) => ({
       url: `${baseUrl}/portfolio/${project.slug}`,

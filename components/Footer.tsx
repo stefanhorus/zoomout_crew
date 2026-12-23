@@ -15,6 +15,7 @@ const MENU = [
   { href: "/about", labelKey: "nav.about" },
   { href: "/shop", labelKey: "nav.shop" },
   { href: "/contact", labelKey: "nav.contact" },
+  { href: "/game", labelKey: "nav.game" },
 ];
 
 const SOCIALS = [

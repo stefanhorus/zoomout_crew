@@ -1,4 +1,5 @@
 import { founderCopy } from "./founderCopy";
+import { gameCopy } from "./gameCopy";
 
 // Textele noului design (v2). Se combină cu cele din translations.ts.
 // Cuvintele dintre *steluțe* se afișează în italic serif (accent).
@@ -146,4 +147,4 @@ const en: Copy = {
   "newsletter.later": "Maybe later",
 };
 
-export const siteCopy = { en: { ...en, ...founderCopy.en } };
+export const siteCopy = { en: { ...en, ...founderCopy.en, ...gameCopy.en } };

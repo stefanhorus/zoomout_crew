@@ -440,3 +440,157 @@
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
 }
+
+/* ------------------------------------------------------------------
+   Jocul de la /game (components/game)
+   ------------------------------------------------------------------ */
+/* Granulația o face deja imaginea jocului; peste un canvas care se mișcă, cea a site-ului ar costa în plus */
+.game-on .grain {
+  display: none;
+}
+
+.game-root {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Marginile vizorului, cu loc pentru decupajul din ecran și bara de jos a telefonului */
+.game-safe {
+  padding: calc(1rem + env(safe-area-inset-top)) calc(1.1rem + env(safe-area-inset-right)) calc(1.4rem + env(safe-area-inset-bottom))
+    calc(1.1rem + env(safe-area-inset-left));
+}
+
+@media (min-width: 768px) {
+  .game-safe {
+    padding: 1.6rem clamp(1.75rem, 2.6vw, 2.75rem) 1.9rem;
+  }
+}
+
+.game-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: rgb(242 238 230 / 0.55);
+}
+
+.game-status[data-rec] {
+  color: var(--color-rec);
+}
+
+.game-status[data-rec] .game-dot {
+  background: var(--color-rec);
+  box-shadow: 0 0 12px rgb(255 74 43 / 0.7);
+  animation: rec-blink 1s ease-in-out infinite;
+}
+
+.game-battery {
+  transition: color 0.3s;
+}
+
+.game-battery[data-low] {
+  color: var(--color-rec);
+  animation: rec-blink 0.9s ease-in-out infinite;
+}
+
+.game-moon,
+.game-light[data-blue] .game-sun {
+  display: none;
+}
+
+.game-light[data-blue] .game-moon {
+  display: block;
+}
+
+.game-light .game-sun {
+  color: #ffb469;
+}
+
+/* Busola: o bandă cu gradații la 5 și 15 grade (3 px pe grad), ștearsă spre margini */
+.game-tape {
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+}
+
+.game-ticks {
+  background-image:
+    linear-gradient(90deg, rgb(242 238 230 / 0.75) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(242 238 230 / 0.4) 1px, transparent 1px);
+  background-size:
+    45px 10px,
+    15px 6px;
+  background-position-x: 0;
+  background-repeat: repeat-x;
+  left: 50%;
+  width: 200%;
+  transform: translateX(-990px);
+  width: 1980px;
+}
+
+.game-tick {
+  width: 0;
+  height: 0;
+  border-inline: 5px solid transparent;
+  border-top: 7px solid rgb(242 238 230 / 0.75);
+}
+
+.game-tick[data-main] {
+  border-inline-width: 6px;
+  border-top: 9px solid var(--color-rec);
+}
+
+/* Semnul unei scene în peisaj: un romb mic; cel roșu e ținta următoare */
+.game-pin-mark {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  rotate: 45deg;
+  border: 1.6px solid var(--color-paper);
+  background: rgb(10 10 11 / 0.35);
+}
+
+.game-pin[data-main] .game-pin-mark {
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-color: var(--color-rec);
+  background: rgb(255 74 43 / 0.35);
+}
+
+/* Gradațiile stick-urilor, ca pe inelul de zoom */
+.game-ring {
+  background: repeating-conic-gradient(from -0.6deg, rgb(242 238 230 / 0.55) 0 1.2deg, transparent 1.2deg 15deg);
+  mask-image: radial-gradient(closest-side, transparent 86%, #000 87%);
+}
+
+.game-stick {
+  opacity: 0.62;
+  transition: opacity 0.25s;
+}
+
+.game-stick[data-held] {
+  opacity: 1;
+}
+
+/* Telefonul ținut pe lat: ecranul e prea scund pentru titlul mare și legendă */
+@media (max-height: 500px) and (orientation: landscape) {
+  .game-start h1 {
+    margin-top: 0.5rem;
+    font-size: 2.9rem;
+  }
+
+  .game-start h1 ~ div {
+    margin-top: 0.75rem;
+  }
+
+  .game-start h1 ~ div > div > div {
+    margin-top: 0.9rem;
+  }
+
+  .game-legend {
+    display: none;
+  }
+}
