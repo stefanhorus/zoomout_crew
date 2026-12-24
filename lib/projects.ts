@@ -85,7 +85,7 @@ const ALL_PROJECTS: Project[] = [
   {
     id: 13,
     slug: "one-society",
-    key: "portfolio.project13", // one society (al doilea cont Mux; cele două reel-uri sunt luate de pe Instagram, în 720p)
+    key: "portfolio.project13", // one society (al doilea cont Mux, iar The Track pe al patrulea; ultimele două sunt luate de pe Instagram)
     categories: ["commercial"],
     logo: withBasePath("/assets/brands/onesociety.png"),
     overlayLogo: withBasePath("/assets/brands/white/onesociety.png"),
@@ -94,7 +94,7 @@ const ALL_PROJECTS: Project[] = [
     videos: [
       { playbackId: "t202Ew4ykBTdRUCOOWbEn801eJDKhj9NJDNUs00HpbjXD00", thumbTime: 16, landscape: true, preview: "onesociety-limebike" }, // Lime bike
       { playbackId: "wQlXWsZMu02MfBrxZyimdpL6KJvWcE2uXwBhOLrmbB00A", thumbTime: 11, landscape: true }, // Londra noaptea
-      { playbackId: "ucb142bFWhqBt00MAwmxpgzlsNgcGRtO9DszKaFJ8euU", thumbTime: 4, landscape: true }, // pista de atletism
+      { playbackId: "Qrs9sKC1sglE5qslcL8wbriM201kGnWXzxAz02uWvcsPI", thumbTime: 14.4, landscape: true }, // The Track: pista de atletism, 22 s, în 1080p
     ],
   },
   {

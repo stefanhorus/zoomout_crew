@@ -10,7 +10,7 @@ const MOMENTS: Partial<Record<ShotId, [video: number, second: number, y: number]
   block: [0, 26.1, 48],
   bike: [0, 17, 50],
   bus: [0, 0.9, 50],
-  track: [2, 4.4, 50],
+  track: [2, 14.4, 50],
   skates: [1, 19.6, 50],
   train: [1, 5.9, 50],
   arrival: [1, 4.3, 52],
