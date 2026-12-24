@@ -3,13 +3,15 @@ import { clamp, damp } from "./math";
 
 // Comenzile: taste, manetă de joc (ca o telecomandă reală, Mode 2) și stick-urile de pe ecran
 
+// Tastatura e împărțită ca ecranul telefonului: stânga (WASD) zboară și întoarce, dreapta (săgețile sus și jos) urcă și
+// coboară. Restul tastelor sunt variante care nu apar în legendă.
 const KEYS: Record<string, [keyof Controls, number]> = {
-  KeyW: ["forward", 1], ArrowUp: ["forward", 1],
-  KeyS: ["forward", -1], ArrowDown: ["forward", -1],
+  KeyW: ["forward", 1],
+  KeyS: ["forward", -1],
   KeyA: ["turn", 1], ArrowLeft: ["turn", 1],
   KeyD: ["turn", -1], ArrowRight: ["turn", -1],
-  Space: ["lift", 1], KeyE: ["lift", 1],
-  ShiftLeft: ["lift", -1], ShiftRight: ["lift", -1], KeyQ: ["lift", -1], KeyC: ["lift", -1],
+  ArrowUp: ["lift", 1], Space: ["lift", 1], KeyE: ["lift", 1],
+  ArrowDown: ["lift", -1], ShiftLeft: ["lift", -1], ShiftRight: ["lift", -1], KeyQ: ["lift", -1], KeyC: ["lift", -1],
 };
 
 export class Input {

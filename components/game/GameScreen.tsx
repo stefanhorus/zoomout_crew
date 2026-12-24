@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { withBasePath } from "@/lib/base-path";
 import { useMediaQuery, usePrefersReducedMotion } from "@/lib/hooks";
@@ -17,7 +17,7 @@ import type { PlaceId } from "./engine/layout";
 import { buy, readProgress, writeProgress, type KitId, type Progress } from "./engine/progress";
 import { PLACES, shotsIn, type Order } from "./engine/shots";
 import { Hud, type HudHandle } from "./Hud";
-import { CloseIcon, PauseIcon, SoundIcon } from "./icons";
+import { CloseIcon, LiftIcon, PauseIcon, SoundIcon } from "./icons";
 import { useInstall } from "./install";
 import { AlbumPanel, InstallPanel, KitPanel } from "./Panels";
 import { Results } from "./Results";
@@ -112,7 +112,7 @@ export function GameScreen() {
       setHint({ id, text: t(key) });
       later(() => setHint((now) => (now?.id === id ? null : now)), ms);
     };
-    let learning = false; // arătăm cum se zboară; dispare imediat ce drona pornește
+    let learning = false; // arătăm cum se zboară; dispare imediat ce drona pornește înainte (urcatul pe loc nu se pune)
     const flash = (text: string) => {
       const id = ++serial;
       setBonus({ id, text });
@@ -151,7 +151,7 @@ export function GameScreen() {
           },
           frame: (state) => {
             hud.current?.update(state);
-            if (learning && state.speed > 9) {
+            if (learning && state.speed > 9 && game.current?.input.used.forward) {
               learning = false;
               setHint(null);
             }
@@ -489,11 +489,11 @@ export function GameScreen() {
   );
 }
 
-const Key = ({ children, wide }: { children: string; wide?: boolean }) => (
-  <kbd className={`grid h-8 place-items-center rounded-[7px] border border-paper/35 bg-ink/40 font-sans text-xs font-semibold text-paper ${wide ? "px-3" : "w-8"}`}>{children}</kbd>
+const Key = ({ children }: { children: ReactNode }) => (
+  <kbd className="grid h-8 w-8 place-items-center rounded-[7px] border border-paper/35 bg-ink/40 font-sans text-xs font-semibold text-paper">{children}</kbd>
 );
 
-// Legenda comenzilor
+// Legenda comenzilor: și pe calculator, stânga zboară și întoarce, iar în dreapta sunt doar săgețile sus și jos
 function Keys({ touch }: { touch: boolean }) {
   const { t } = useLanguage();
   if (touch) {
@@ -518,9 +518,13 @@ function Keys({ touch }: { touch: boolean }) {
         <p className="mt-2.5">{t("game.keys.fly")}</p>
       </div>
       <div>
-        <div className="flex gap-1">
-          <Key wide>Space</Key>
-          <Key wide>Shift</Key>
+        <div className="grid w-8 gap-1">
+          {[1, -1].map((lift) => (
+            <Key key={lift}>
+              <LiftIcon className="h-3 w-3" down={lift < 0} />
+              <span className="sr-only">{t(lift > 0 ? "game.keys.up" : "game.keys.down")}</span>
+            </Key>
+          ))}
         </div>
         <p className="mt-2.5">{t("game.keys.height")}</p>
       </div>

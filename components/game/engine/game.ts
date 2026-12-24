@@ -476,7 +476,9 @@ export class Game {
     if (input.started) {
       this.run += dt;
       this.charge -= dt;
-    } else if (this.stage > 1.6 && (this.nag -= real) <= 0) {
+    }
+    // indiciul revine până când zboară înainte: cine apasă săgeata sus ca să înainteze doar urcă
+    if (!input.used.forward && this.stage > 1.6 && (this.nag -= real) <= 0) {
       this.nag = 8;
       this.options.events.hint("fly");
     }
