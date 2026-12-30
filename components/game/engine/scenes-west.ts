@@ -240,7 +240,9 @@ export function route(stage: Stage) {
     for (let i = 0; i < 3; i++) b.cyl(-1.6, i * 0.5, 14.4, 1.1, 0.5, { c: "#1b1b1f" }, 14);
     b.cyl(-1.4, 0, 16.8, 0.9, 2.5, { c: "#4f7f92" }, 12);
     // camioneta și lumea din jurul ei
+    b.shiny = true;
     b.at(2.6, 0, -6.4, () => pickup(b), 0.62, 2);
+    b.shiny = false;
     stage.person(b, 1.6, 0, 9.4, -0.5, { top: "#26262b", pants: "#3f5a78", hair: "#2b211c", hat: "#5a3b27" }, { hip: 0.92, lean: 0, armR: [14, -8, 40], armL: [20, 10, 60], legR: [3, 8, 2], legL: [-3, 8, 2] });
     stage.operator(b, 13.4, 0, 6.4, Math.PI + 0.35);
     for (const [x, z, k] of [[16, -13, 0.9], [-14, 20, 1.2], [19.6, 14, 1]]) b.at(x, 0.7, z, () => {
@@ -294,6 +296,7 @@ export function boat(stage: Stage) {
   const mid = polar(125, 334);
   stage.open(mid, 420);
   const b = new Builder();
+  b.shiny = true;
   const metal: Look = { c: "#c4ccd2" };
   for (const s of [1, -1]) b.rotate("z", -Math.PI / 2, () => {
     b.cyl(-0.15, -3.7, s * 1.05, 0.42, 7.2, metal, 12);
@@ -408,6 +411,7 @@ export function jetski(stage: Stage) {
   stage.open(polar(-94, 334), 420);
   const make = (color: string, outfit: Outfit) => {
     const b = new Builder();
+    b.shiny = true;
     b.box(0, 0.1, 0, 3, 0.5, 1.1, { c: "#f4efe5" }, 0.86);
     b.box(0.2, 0.55, 0, 2.3, 0.4, 0.8, { c: color }, 0.8);
     b.bar([1, 0.35, 0], [1.95, 0.62, 0], 0.5, { c: color }, 7, 0.12);
@@ -510,6 +514,7 @@ function convertible(b: Builder) {
 }
 export function cruise(stage: Stage) {
   const b = new Builder();
+  b.shiny = true;
   convertible(b);
   const car = new THREE.Group();
   car.rotation.order = "YZX";
@@ -665,7 +670,7 @@ export function pool(stage: Stage) {
         vec3 v = normalize(cameraPosition - vW);
         vec3 c = mix(vec3(.02, .42, .5), vec3(.1, .78, .8), a) + web * vec3(.4, .62, .56);
         c *= (uSkyAmb * .55 + uSunCol * .26 * uShadowOn) + uNight * vec3(.62, .8, .84);
-        c = mix(c, skyBase(reflect(-v, normalize(vec3((a - .5) * .3, 1., (b - .5) * .3)))), .06 + .5 * pow(1. - max(v.y, 0.), 4.));
+        c = mix(c, env(reflect(-v, normalize(vec3((a - .5) * .3, 1., (b - .5) * .3))), 1.), .06 + .5 * pow(1. - max(v.y, 0.), 4.));
         gl_FragColor = vec4(withFog(c, vW), 1.);
       }`,
   }));

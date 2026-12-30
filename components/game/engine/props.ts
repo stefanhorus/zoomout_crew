@@ -42,9 +42,11 @@ export function car(b: Builder, color: string, suv = false) {
       b.tri(f(0, -1), f(i + 1, -1), f(i, -1), new THREE.Color(look.c), [0, 0, 0, 0, 0, 0, 0, 0]);
     }
   };
+  b.shiny = true;
   side([[-2.2, 0.36], [2.16, 0.36], [2.3, 0.62], [2.22, h - 0.14], [0.98, h], [-2.18, h + 0.02], [-2.28, 0.7]], -w, w, paint);
   side([[-1.98, h], [0.92, h], [0.28, roof - 0.06], [-0.1, roof], [-1.7, roof - 0.02]], -w + 0.05, w - 0.05, glass, 0.17);
   side([[-1.72, roof - 0.05], [0.24, roof - 0.07], [-0.1, roof + 0.03], [-1.64, roof + 0.03]], -w + 0.21, w - 0.21, paint);
+  b.shiny = false;
   for (const s of [1, -1]) {
     for (const x of [1.36, -1.38]) wheel(b, x, 0.36, s * 0.84, 0.36, 0.24, s);
     b.box(2.2, 0.72, s * 0.66, 0.12, 0.1, 0.42, { c: "#fff0d2", kind: LIGHT, power: 3.2 });
@@ -56,6 +58,7 @@ export function car(b: Builder, color: string, suv = false) {
 }
 
 export function camper(b: Builder) {
+  b.shiny = true;
   b.box(0, 0.8, 0, 9, 4.2, 4, { c: "#f0e8d8" });
   b.box(0, 2.1, 0, 9.05, 0.5, 4.05, { c: "#ff7a3d" });
   b.box(0, 2.6, 0, 9.05, 0.25, 4.05, { c: "#c94a2c" });
@@ -65,6 +68,7 @@ export function camper(b: Builder) {
   b.box(5.1, 2.3, 0, 1.3, 0.9, 3.86, { c: "#1b1f26" });
   b.quad([-3, 4.4, 2], [1.6, 4.4, 2], [1.6, 3.7, 4.6], [-3, 3.7, 4.6], { c: "#ff7a3d" });
   b.quad([1.6, 4.4, 2], [-3, 4.4, 2], [-3, 3.7, 4.6], [1.6, 3.7, 4.6], { c: "#ff7a3d" });
+  b.shiny = false;
   for (const x of [3.4, -2.8]) for (const s of [1, -1]) wheel(b, x, 0.8, s * 1.7, 0.8, 0.55, s);
 }
 

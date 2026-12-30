@@ -1,8 +1,10 @@
 import * as THREE from "three";
+import { materialOf } from "./materials";
 import { TAU, clamp } from "./math";
 
 // Construiește modelele din forme simple, toate adunate într-o singură geometrie (un singur desen pe cadru).
-// Fiecare vârf are culoare și `fx` = (u, v, sămânță, tip) - tipurile sunt explicate în shaders.ts.
+// Fiecare vârf are culoare și `fx` = (u, v, sămânță, tip + material) - tipurile sunt explicate în shaders.ts, iar materialul
+// (cărămidă, țiglă, lemn...) se alege după culoare, în materials.ts.
 
 export const PLAIN = 0;
 export const WINDOWS = 1;
@@ -24,10 +26,19 @@ export interface Look {
 
 type V3 = [number, number, number];
 const cache = new Map<string, THREE.Color>();
+const names = new Map<THREE.Color, string>();
 const rgb = (hex: string) => {
   let color = cache.get(hex);
-  if (!color) cache.set(hex, (color = new THREE.Color(hex)));
+  if (!color) {
+    cache.set(hex, (color = new THREE.Color(hex)));
+    names.set(color, hex);
+  }
   return color;
+};
+// tipul feței, cu materialul ei în partea zecimală (vezi LIT_FRAGMENT); 15 = vopsea lustruită
+const typed = (kind: number, color: THREE.Color, up: number, shiny: boolean) => {
+  if (kind === PLAIN && shiny) return kind + 16 / 32;
+  return kind === PLAIN || kind === WINDOWS ? kind + (materialOf(names.get(color) ?? "", up) + 1) / 32 : kind;
 };
 
 export class Builder {
@@ -37,6 +48,7 @@ export class Builder {
   private fx: number[] = [];
   private m = new THREE.Matrix4();
   private stack: THREE.Matrix4[] = [];
+  shiny = false; // cât e pornit, fețele simple sunt vopsea lustruită: caroserii, bărci, drona
   private t = new THREE.Matrix4();
   private va = new THREE.Vector3();
   private vb = new THREE.Vector3();
@@ -86,7 +98,8 @@ export class Builder {
       this.col.push(color.r, color.g, color.b);
     }
     const [u0, v0, u1, v1, u2, v2, seed, kind] = f;
-    this.fx.push(u0, v0, seed, kind, u1, v1, seed, kind, u2, v2, seed, kind);
+    const w = typed(kind, color, n.y, this.shiny);
+    this.fx.push(u0, v0, seed, w, u1, v1, seed, w, u2, v2, seed, w);
   }
   // Patrulater a-b-c-d în sens invers acelor de ceasornic; u/v merg de la a (0,0) la c (u,v)
   quad(a: V3, b: V3, c: V3, d: V3, look: Look, u = 0, v = 0) {
@@ -273,7 +286,7 @@ export class Builder {
         this.fx.push(f.getX(i), f.getY(i), f.getZ(i), f.getW(i));
       } else {
         this.col.push(color.r, color.g, color.b);
-        this.fx.push(x, 0, 0, kind);
+        this.fx.push(x, 0, 0, typed(kind, color, 0, this.shiny));
       }
     }
   }

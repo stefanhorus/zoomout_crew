@@ -63,6 +63,7 @@ export class Drone {
 
   constructor(material: THREE.ShaderMaterial) {
     const b = new Builder();
+    b.shiny = true;
     const paper = { c: "#f0eae0" };
     const ink = { c: "#1e1e22" };
     const round = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 3, r);
@@ -98,6 +99,7 @@ export class Drone {
 
     // camera: ochiul
     const eye = new Builder();
+    eye.shiny = true;
     eye.add(round(0.36, 0.34, 0.4, 0.1), { c: "#2a2a30" });
     eye.rotate("z", -Math.PI / 2, () => {
       eye.add(new THREE.CylinderGeometry(0.155, 0.165, 0.14, 24).translate(0, 0.22, 0), { c: "#0f0f12" });

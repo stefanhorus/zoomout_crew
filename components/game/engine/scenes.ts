@@ -16,8 +16,8 @@ const SETS: Record<PlaceId, Array<(stage: Stage) => void>> = {
   west: [crossing, canyon, route, boat, jetski, cruise, pool, vegas],
 };
 
-export function buildScenes(city: City, u: Uniforms, lit: THREE.ShaderMaterial) {
-  const stage = new Stage(city, u, lit);
+export function buildScenes(city: City, u: Uniforms, lit: THREE.ShaderMaterial, drops: number) {
+  const stage = new Stage(city, u, lit, drops);
   for (const build of SETS[place]) {
     stage.open(null);
     build(stage);

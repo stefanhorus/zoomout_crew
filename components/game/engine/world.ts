@@ -1,91 +1,117 @@
 import * as THREE from "three";
+import { blanks, type Materials } from "./assets";
 import { Builder, LEAVES } from "./builder";
 import { buildScenes } from "./scenes";
 import { buildCity, type City } from "./city";
 import type { Tree } from "./city-kit";
 import { applyDaylight, type Daylight } from "./daylight";
+import { Motes } from "./fx";
 import { groundMesh, lensLines, noiseTexture, paintLight, paintMap } from "./ground";
 import { SHORE, WATER_Y, angleOf, place, polar } from "./layout";
-import { TAU, clamp, fbm, smooth } from "./math";
+import { TAU, clamp, fbm, rng, smooth } from "./math";
+import { MIRROR } from "./mirror";
+import type { Quality } from "./quality";
 import {
   GROUND_FRAGMENT, GROUND_VERTEX, HILL_FRAGMENT, HILL_VERTEX, LAMP_FRAGMENT, LAMP_VERTEX, SKY_FRAGMENT, WATER_FRAGMENT, WATER_VERTEX,
-  createUniforms, litMaterial,
+  GLOW, detail, litMaterial, type Uniforms,
 } from "./shaders";
 import type { Stage } from "./stage";
 
-// Lumea: cerul, dealurile, lacul, insula și orașul, plus umbra soarelui (o singură hartă de umbre pentru toată insula)
+// Lumea: cerul, dealurile, lacul, insula și orașul, plus umbra soarelui (o hartă pentru toată insula și una fină în jurul dronei)
 
 export const CASTS = 1; // stratul obiectelor care fac umbră
 
-export interface WorldQuality {
-  map: number; // pixelii hărții de pe pământ
-  shadow: number; // pixelii hărții de umbre
-}
-
 export class World {
   readonly scene = new THREE.Scene();
-  readonly u = createUniforms();
   readonly city: City;
-  readonly lit = litMaterial(this.u);
+  readonly lit: THREE.ShaderMaterial;
   readonly scenes: Stage;
   daylight: Daylight = { elevation: 14, exposure: 1 };
   private shadowCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 60, 1500);
   private shadowTarget: THREE.WebGLRenderTarget;
   private nearTarget: THREE.WebGLRenderTarget;
-  private shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2.5, polygonOffsetUnits: 6 });
+  private shadowMat: THREE.ShaderMaterial;
   private lens: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private sky: THREE.Mesh;
   private hills: THREE.Mesh;
 
-  constructor(quality: WorldQuality) {
-    const { scene, u } = this;
+  constructor(readonly u: Uniforms, quality: Quality) {
+    const { scene } = this;
+    this.lit = litMaterial(u);
     this.city = buildCity();
-    this.scenes = buildScenes(this.city, u, this.lit); // pune decorurile scenelor în același model cu orașul
+    this.scenes = buildScenes(this.city, u, this.lit, quality.drops); // pune decorurile scenelor în același model cu orașul
     u.uBay.value = Number(place === "west");
     u.uSnow.value = Number(place === "cluj");
+    u.uDesert.value = Number(place === "west");
+    u.uWet.value = Number(place === "london"); // Londra e după ploaie
     if (place === "west") u.uRock.value.set(0.42, 0.17, 0.08);
+    else u.uRock.value.set(0.2, 0.165, 0.145);
     u.uNoise.value = noiseTexture();
     u.uMap.value = paintMap(quality.map, this.city);
     u.uLight.value = paintLight(640, this.city);
 
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(3600, 40, 20), new THREE.ShaderMaterial({ uniforms: u, vertexShader: WATER_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide, depthWrite: false }));
-    this.sky.renderOrder = -10;
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(3600, 40, 20), new THREE.ShaderMaterial({ uniforms: u, vertexShader: WATER_VERTEX.replace("viewMatrix * w;", "viewMatrix * w; gl_Position.z = gl_Position.w;"), fragmentShader: SKY_FRAGMENT, side: THREE.BackSide, depthWrite: false }));
+    this.sky.renderOrder = 2; // după oraș: se desenează doar unde chiar se vede cer
     const hills = this.hills = new THREE.Mesh(hillStrips(), new THREE.ShaderMaterial({ uniforms: u, vertexShader: HILL_VERTEX, fragmentShader: HILL_FRAGMENT, side: THREE.DoubleSide }));
-    const water = new THREE.Mesh(new THREE.CircleGeometry(2600, 72).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: WATER_VERTEX, fragmentShader: WATER_FRAGMENT }));
+    const water = new THREE.Mesh(new THREE.CircleGeometry(2600, 72).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: WATER_VERTEX, fragmentShader: WATER_FRAGMENT, defines: detail() }));
     water.position.y = WATER_Y;
-    const ground = new THREE.Mesh(groundMesh(), new THREE.ShaderMaterial({ uniforms: u, vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT }));
+    water.renderOrder = 1;
+    const ground = new THREE.Mesh(groundMesh(), new THREE.ShaderMaterial({ uniforms: u, vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, defines: detail() }));
     ground.layers.enable(CASTS);
+    ground.layers.enable(MIRROR);
+    hills.layers.enable(MIRROR);
     for (const g of this.city.builder.chunks(120)) {
       const part = new THREE.Mesh(g, this.lit);
       part.layers.enable(CASTS);
+      part.layers.enable(MIRROR);
       scene.add(part);
     }
-    this.lens = new THREE.Mesh(lensLines(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, opacity: 0, side: THREE.DoubleSide }));
+    this.lens = new THREE.Mesh(lensLines(), new THREE.MeshBasicMaterial({ vertexColors: true, ...GLOW, blendSrc: THREE.SrcAlphaFactor, depthTest: false, opacity: 0, side: THREE.DoubleSide }));
     this.lens.renderOrder = 20;
     this.lens.visible = false;
     for (const mesh of [this.sky, hills, water, ground, this.lens]) mesh.frustumCulled = false;
     scene.add(this.sky, hills, water, ground, this.lens);
     this.plantTrees(this.city.trees);
-    scene.add(this.points(this.city.lamps.build()), this.scenes.group);
+    const lamps = this.points(this.city.lamps.build());
+    lamps.layers.enable(MIRROR);
+    scene.add(lamps, this.scenes.group, new Motes(quality.motes, rng(12), u).mesh);
+    this.scenes.group.traverse((c) => {
+      const mesh = c as THREE.Mesh;
+      if (mesh.isMesh && !(mesh.material as THREE.Material).transparent) mesh.layers.enable(MIRROR);
+    });
     for (const o of this.scenes.casts) o.traverse((c) => c.layers.enable(CASTS));
 
     const target = () => {
       const depth = new THREE.DepthTexture(quality.shadow, quality.shadow, THREE.UnsignedIntType);
-      depth.compareFunction = THREE.LessEqualCompare;
-      depth.magFilter = depth.minFilter = THREE.LinearFilter;
-      return new THREE.WebGLRenderTarget(quality.shadow, quality.shadow, { depthTexture: depth, generateMipmaps: false });
+      if (!quality.manual) depth.compareFunction = THREE.LessEqualCompare;
+      depth.magFilter = depth.minFilter = quality.manual ? THREE.NearestFilter : THREE.LinearFilter;
+      // pentru umbrele cu margine variabilă, adâncimea se scrie și ca o culoare obișnuită, care se poate citi
+      const readable = quality.fine ? { format: THREE.RedFormat, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const : {};
+      return new THREE.WebGLRenderTarget(quality.shadow, quality.shadow, { depthTexture: depth, generateMipmaps: false, ...readable });
     };
+    this.shadowMat = new THREE.ShaderMaterial({
+      colorWrite: quality.fine, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2.5, polygonOffsetUnits: 6,
+      vertexShader: `void main() {
+        vec4 p = vec4(position, 1.);
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * p;
+      }`,
+      fragmentShader: "void main() { gl_FragColor = vec4(gl_FragCoord.z); }",
+    });
     this.shadowTarget = target();
     this.nearTarget = target();
     this.shadowCam.layers.set(CASTS);
     u.uShadow.value = this.shadowTarget.depthTexture;
     u.uNear.value = this.nearTarget.depthTexture;
-    u.uShadowPx.value = 1 / quality.shadow;
+    u.uShadowZ.value = this.shadowTarget.texture;
+    u.uNearZ.value = this.nearTarget.texture;
     this.setTime(0);
   }
 
   points(geometry: THREE.BufferGeometry) {
-    const mesh = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: LAMP_VERTEX, fragmentShader: LAMP_FRAGMENT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const mesh = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: LAMP_VERTEX, fragmentShader: LAMP_FRAGMENT, ...GLOW }));
     mesh.frustumCulled = false;
     mesh.renderOrder = 10;
     return mesh;
@@ -138,7 +164,7 @@ export class World {
       palm: ["#5f8a48", "#6e9450", "#547c42", "#7d9650"],
       cactus: ["#5f8a50", "#6b8f55", "#527a48", "#7a9458"],
     };
-    const material = litMaterial(this.u, { SWAY: "" });
+    const material = litMaterial(this.u, { LEAFY: "" });
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -162,6 +188,7 @@ export class World {
         });
         mesh.computeBoundingSphere();
         mesh.layers.enable(CASTS);
+        mesh.layers.enable(MIRROR);
         this.scene.add(mesh);
       }
     }
@@ -192,11 +219,15 @@ export class World {
     const e = Math.max(Math.asin(clamp(d.y, -1, 1)), 0.035);
     const flat = Math.hypot(d.x, d.z);
     const dir = new THREE.Vector3((d.x / flat) * Math.cos(e), Math.sin(e), (d.z / flat) * Math.cos(e));
-    const maps = [u.uShadow.value, u.uNear.value];
+    const maps = [u.uShadow, u.uNear, u.uShadowZ, u.uNearZ];
+    const kept = maps.map((m) => m.value);
     // hărțile nu pot fi citite cât se desenează în ele
-    u.uShadow.value = u.uNear.value = null;
+    for (const m of maps) m.value = null;
     this.scene.overrideMaterial = this.shadowMat;
-    const draw = (target: THREE.WebGLRenderTarget, matrix: THREE.Matrix4, center: THREE.Vector3, half: number, top: number, bottom: number, depth: number) => {
+    renderer.getClearColor(this.clear);
+    renderer.setClearColor(0xffffff, 1);
+    const draw = (target: THREE.WebGLRenderTarget, matrix: THREE.Matrix4, scale: THREE.Vector3, center: THREE.Vector3, half: number, top: number, bottom: number, depth: number) => {
+      scale.set(0.5 / half, 1 / (top - bottom), depth);
       shadowCam.left = -half;
       shadowCam.right = half;
       shadowCam.top = top;
@@ -218,16 +249,26 @@ export class World {
     };
     if (whole) {
       const half = SHORE + 6;
-      draw(this.shadowTarget, u.uShadowM.value, new THREE.Vector3(), half, half * Math.sin(e) + 92 * Math.cos(e), -half * Math.sin(e) - 5 * Math.cos(e), 1400);
+      draw(this.shadowTarget, u.uShadowM.value, u.uShadowS.value, new THREE.Vector3(), half, half * Math.sin(e) + 92 * Math.cos(e), -half * Math.sin(e) - 5 * Math.cos(e), 1400);
     }
     const texel = (reach * 2) / this.nearTarget.width;
     const c = focus.clone();
     c.x = Math.round(c.x / texel) * texel;
     c.z = Math.round(c.z / texel) * texel;
-    draw(this.nearTarget, u.uNearM.value, c, reach, reach * 0.62, -reach * 0.62, 900);
+    draw(this.nearTarget, u.uNearM.value, u.uNearS.value, c, reach, reach * 0.62, -reach * 0.62, 900);
     renderer.setRenderTarget(null);
+    renderer.setClearColor(this.clear, 1);
     this.scene.overrideMaterial = null;
-    [u.uShadow.value, u.uNear.value] = maps;
+    maps.forEach((m, i) => (m.value = kept[i]));
+  }
+  private clear = new THREE.Color();
+
+  // Fotografiile, când au sosit; fără ele rămân valorile neutre
+  dress(materials: Materials | null, gi: THREE.Data3DTexture | null) {
+    const neutral = blanks();
+    this.u.uMatC.value = materials?.color ?? neutral.materials.color;
+    this.u.uMatN.value = materials?.relief ?? neutral.materials.relief;
+    this.u.uGi.value = gi ?? neutral.gi;
   }
 
   private materials = new Set<THREE.Material>();

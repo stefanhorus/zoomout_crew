@@ -1,7 +1,7 @@
 // Jocul de la /game merge și fără internet: aici se păstrează pagina, codul și imaginile lui. Se ocupă doar de /game
 // (scope-ul cu care e înregistrat în components/game/install.ts); restul site-ului trece pe lângă.
 
-const CACHE = "zc-game-1";
+const CACHE = "zc-game-2";
 const LIMIT = 160; // fișierele vechi, de la versiunile trecute, ies din listă
 
 self.addEventListener("install", () => self.skipWaiting());

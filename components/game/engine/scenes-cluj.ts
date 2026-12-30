@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { Builder, GLASS, LIGHT, NIGHT_LIGHT, PAINTED, WINDOWS, type Look } from "./builder";
-import { groundGlow, ledWall, waterSheet } from "./fx";
+import { Falls, groundGlow, ledWall, waterSheet } from "./fx";
 import { Puppet, STAND, bake, mixPose, type Pose } from "./figure";
 import { FALL_FACE, ROAD_CAR, SKI_DECK, SPOTS, groundHeight, polar } from "./layout";
-import { DEG, TAU, smooth } from "./math";
+import { DEG, TAU, smooth, rng } from "./math";
 import { car, roadHeight, wheel } from "./props";
-import { WATER_FRAGMENT, WATER_VERTEX } from "./shaders";
+import { WATER_FRAGMENT, WATER_VERTEX, detail } from "./shaders";
 import { S, pick, type Shot, type Stage, type V3 } from "./stage";
 
 // Cluj: scenele din oraș și de pe dealuri
@@ -127,12 +127,13 @@ export function waterfall(stage: Stage) {
     const w = stage.world(p, turn, x, 0, z);
     trees.push({ x: w.x, y: x < 0 ? 24.5 : groundHeight(w.x, w.z), z: w.z, size: s, kind: "fir", tint: r.next() });
   }
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(12.4, 32).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: stage.u, vertexShader: WATER_VERTEX, fragmentShader: WATER_FRAGMENT }));
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(12.4, 32).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...stage.u, uFall: { value: stage.world(p, turn, 7.4, 0, 0.8) } }, vertexShader: WATER_VERTEX, fragmentShader: WATER_FRAGMENT, defines: detail({ POOL: "" }) }));
   stage.place(pool, p, turn, 14, base + 0.35, 0);
   const top = waterSheet([{ x: 0.2, y: 24.6, w: 4.2 }, { x: 1.4, y: 24.2, w: 4.6 }, { x: 2.5, y: 20, w: 4.8 }, { x: 3.1, y: 15, w: 5.6 }, { x: 3.7, y: 11.2, w: 7 }], stage.u);
   const low = waterSheet([{ x: 3.8, y: 11.8, w: 8.6 }, { x: 5, y: 11.3, w: 10 }, { x: 6, y: 7.5, w: 11 }, { x: 6.9, y: base + 0.2, w: 12.4 }], stage.u);
   stage.place(top, p, turn, 0, 0, 0.5);
   stage.place(low, p, turn, 0, 0, 0.8);
+  stage.place(new Falls([{ x: 1.3, y: 24.4, w: 4.4, to: 11.4, push: 1.7 }, { x: 4.9, y: 11.6, w: 9.4, to: base + 0.4, push: 2.1 }], stage.drops, rng(41), stage.u).mesh, p, turn, 0, 0, 0.65);
   for (let i = 0; i < 46; i++) {
     const o = stage.world(p, turn, 7.4 + r.range(-0.6, 2.4), base + r.range(0, 1), r.range(-6, 7));
     const d = stage.world({ x: 0, z: 0 }, turn, r.range(0.8, 2.4), 0, r.range(-0.6, 0.6));

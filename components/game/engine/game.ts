@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Assets } from "./assets";
 import { Sound } from "./audio";
 import { BIG_LENS } from "./city-kit";
 import { Drone, type FlightAssist } from "./drone";
@@ -6,9 +7,13 @@ import { Gates } from "./gates";
 import { Input } from "./input";
 import { SHORE, setPlace, type PlaceId } from "./layout";
 import { DEG, TAU, clamp, damp, easeInOut, easeOut, lerp, smooth, wrapAngle } from "./math";
+import { Mirror } from "./mirror";
 import { Post } from "./post";
+import { LADDER, qualityFor, type Quality } from "./quality";
+import { GLOW, comparesDepth, createUniforms, setShadows } from "./shaders";
+import { SkyLight } from "./sky";
 import { earned, type Kit } from "./progress";
-import { OPENING, shotList, type Move, type Order, type ShotId } from "./shots";
+import { OPENING, PLACES, shotList, type Move, type Order, type ShotId } from "./shots";
 import type { Shot } from "./stage";
 import { Traffic } from "./traffic";
 import { World } from "./world";
@@ -112,6 +117,7 @@ const LOUD = new Set<string>(["rooftop", "club", "ski", "block", "terrace", "hoo
 
 export interface GameOptions {
   mobile: boolean;
+  assets: string; // adresa fotografiilor (cer, materiale, lumină)
   place: PlaceId;
   kit: Kit;
   owned: ReadonlySet<string>; // scenele din album
@@ -124,6 +130,11 @@ export class Game {
   readonly input = new Input();
   readonly sound = new Sound();
   private renderer: THREE.WebGLRenderer;
+  private u = createUniforms();
+  private quality: Quality;
+  private assets: Assets;
+  private sky: SkyLight;
+  private mirror: Mirror;
   private world!: World;
   private post: Post;
   private stillPost: Post;
@@ -204,8 +215,14 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x0a0a0b, 1);
-    this.post = new Post(this.renderer, mobile ? 2 : 4);
-    this.stillPost = new Post(this.renderer, 4);
+    const quality = (this.quality = qualityFor(mobile, !comparesDepth(this.renderer)));
+    quality.fine &&= this.renderer.extensions.has("EXT_color_buffer_float");
+    setShadows(quality.fine, quality.manual);
+    this.assets = new Assets(options.assets, mobile, Math.min(mobile ? 4 : 8, this.renderer.capabilities.getMaxAnisotropy()));
+    this.sky = new SkyLight(this.u, quality.env);
+    this.mirror = new Mirror(this.u);
+    this.post = new Post(this.renderer, this.u, quality);
+    this.stillPost = new Post(this.renderer, this.u, quality, 4);
     const [sw, sh] = mobile ? [540, 360] : [780, 520];
     this.stillPost.setSize(sw, sh);
     this.stillTarget = new THREE.WebGLRenderTarget(sw, sh, { depthBuffer: false });
@@ -219,11 +236,16 @@ export class Game {
 
   // ---------------------------------------------------------------- locul
   private build(place: PlaceId) {
-    const { mobile } = this.options;
     setPlace(place);
     this.place = place;
     this.sound.setPlace(place);
-    this.world = new World({ map: mobile ? 2048 : 4096, shadow: mobile ? 1536 : 2048 });
+    this.world = new World(this.u, this.quality);
+    this.world.dress(null, null);
+    this.loaded = Promise.all([this.assets.materials().catch(() => null), this.assets.place(place).catch(() => null)]).then(([materials, photos]) => {
+      if (this.place !== place || this.gone) return;
+      this.world.dress(materials, photos?.gi ?? null);
+      if (photos) this.sky.use(photos);
+    });
     this.drone = new Drone(this.world.lit);
     this.drone.group.traverse((o) => o.layers.enable(1));
     this.gates = new Gates(this.world.lit);
@@ -231,12 +253,22 @@ export class Game {
     this.marker = groundMarker();
     this.world.scene.add(this.drone.group, this.gates.mesh, this.traffic.group, this.marker);
   }
+  // Fotografiile locului; jocul merge și până vin
+  loaded: Promise<void> = Promise.resolve();
+  // După ce jocul curge, restul orașelor
+  warm() {
+    void this.loaded.then(() => this.assets.warm(PLACES.filter((p) => p !== this.place)));
+  }
+  private gone = false;
   // Alt oraș. Durează cât se construiește (câteva sute de milisecunde), așa că interfața acoperă ecranul între timp.
   travel(place: PlaceId) {
     if (place === this.place || this.phase === "play" || this.phase === "finale") return;
     const old = this.world;
+    const from = this.place;
     old.dispose();
+    this.sky.clear();
     this.build(place);
+    this.assets.release(from);
     this.camera.clearViewOffset();
     this.world.u.uFog.value = 1 / 1500;
     this.frameCount = 0;
@@ -369,7 +401,7 @@ export class Game {
     this.size.w = Math.max(1, width);
     this.size.h = Math.max(1, height);
     // plafon pe numărul de pixeli, ca să meargă lin și pe ecrane mari
-    const budget = this.options.mobile ? 1.35e6 : 3.1e6;
+    const { budget } = this.quality;
     this.size.dpr = Math.min(ratio, 2, Math.sqrt(budget / (this.size.w * this.size.h)));
     this.applySize();
   }
@@ -379,38 +411,51 @@ export class Game {
     this.renderer.setPixelRatio(k);
     this.renderer.setSize(w, h, false);
     this.post.setSize(Math.max(2, Math.floor(w * k)), Math.max(2, Math.floor(h * k)));
+    this.mirror.setSize(w * k * this.quality.mirror, h * k * this.quality.mirror);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
-  // Dacă dispozitivul nu ține pasul, scade rezoluția; dacă are loc, o urcă la loc. Când scăderea nu ajută (telefon în
-  // modul economic, blocat la 30 de cadre pe secundă), revine la imaginea clară și nu mai încearcă.
+  // Dacă dispozitivul nu ține pasul, coboară o treaptă (mai puține efecte, mai puțini pixeli); dacă are loc, urcă la loc.
+  // Când coborârea nu ajută (telefon în modul economic, blocat la 30 de cadre pe secundă), revine la imaginea întreagă și
+  // nu mai încearcă.
   private adapt(real: number) {
     if (real > 0.2 || this.settled) return;
     this.average = this.average ? lerp(this.average, real, 0.05) : real;
     if (real > 1 / 46) this.slow++;
     else this.slow = Math.max(0, this.slow - 0.5);
     this.fast = real < 1 / 57 ? this.fast + 1 : Math.max(0, this.fast - 3);
-    if (this.slow > 45 && this.size.scale > 0.5) {
+    if (this.slow > 45 && this.rung < LADDER.length - 1) {
       if (this.tried && this.average > this.tried.average * 0.94) {
-        this.size.scale = this.tried.scale;
         this.settled = true;
+        this.climb(this.tried.rung);
       } else {
-        this.tried = { average: this.average, scale: this.size.scale };
-        this.size.scale = Math.max(0.5, this.size.scale - 0.12);
-        if (this.size.scale < 0.7) this.post.bloomOn = !this.options.mobile;
+        this.tried = { average: this.average, rung: this.rung };
+        this.climb(this.rung + 1);
       }
       this.slow = this.fast = 0;
-      this.applySize();
-    } else if (this.fast > 900 && this.size.scale < 1) {
-      this.size.scale = Math.min(1, this.size.scale + 0.06);
+    } else if (this.fast > 900 && this.rung > 0 && this.raises < 2) {
+      this.raises++;
       this.tried = null;
       this.fast = 0;
-      this.applySize();
+      this.climb(this.rung - 1);
     }
   }
   private average = 0;
-  private tried: { average: number; scale: number } | null = null;
+  private tried: { average: number; rung: number } | null = null;
   private settled = false;
+  private rung = 0; // treapta din LADDER
+  private raises = 0;
+  private effects = 3;
+  private climb(rung: number) {
+    this.rung = rung;
+    const [effects, scale] = LADDER[rung];
+    this.effects = effects;
+    this.size.scale = scale;
+    this.post.cornersOn = effects >= 3;
+    this.post.airOn = effects >= 1;
+    this.post.bloomOn = effects >= 1 || !this.options.mobile;
+    this.applySize();
+  }
 
   // Un pas de joc; public pentru testele automate
   step(real: number) {
@@ -726,6 +771,7 @@ export class Game {
     const { width, height } = this.stillTarget;
     world.renderShadow(renderer, s.focus, false, 22);
     world.update(this.clock, stillCam, height);
+    this.mirror.render(renderer, world.scene, stillCam);
     Object.assign(this.stillPost.look, { exposure: world.daylight.exposure, vignette: 0.3, grain: 0.02 });
     this.stillPost.render(world.scene, stillCam, this.clock, this.stillTarget, true);
     const pixels = new Uint8Array(width * height * 4);
@@ -942,8 +988,17 @@ export class Game {
     const flying = this.phase === "menu" || this.phase === "play";
     const focus = flying ? (this.active ? drone.position.clone().lerp(this.active.focus, 0.6) : drone.position.clone().add(drone.forward.multiplyScalar(26)).setY(Math.max(0, drone.position.y - 12))) : camera.position.clone().setY(0);
     const every = this.options.mobile ? 2 : 1;
+    this.post.mark("umbre");
     if (this.frameCount % every === 0 || this.frameCount < 4) world.renderShadow(renderer, focus, this.frameCount % (this.options.mobile ? 80 : 30) === 0 || this.frameCount < 4);
+    this.post.mark("cer");
+    this.sky.update(renderer, this.day);
     world.update(this.clock, camera, this.size.h * this.size.dpr * this.size.scale);
+    this.u.uFrame.value = this.quality.fine && !this.options.calm ? (this.frameCount % 32) * 5.588238 : 0;
+    const shine = flying ? 1 : this.phase === "finale" ? 1 - smooth(0.6, 2.4, this.stage) : 0; // de sus nu se mai vede
+    if (this.effects >= 2 && shine > 0.01) {
+      this.post.mark("oglinda");
+      this.mirror.render(renderer, world.scene, camera, shine);
+    } else this.mirror.off();
     this.post.render(world.scene, camera, this.clock);
   }
 
@@ -1002,6 +1057,7 @@ export class Game {
   }
 
   dispose() {
+    this.gone = true;
     cancelAnimationFrame(this.raf);
     this.input.dispose();
     this.sound.dispose();
@@ -1009,6 +1065,9 @@ export class Game {
     this.post.dispose();
     this.stillPost.dispose();
     this.stillTarget.dispose();
+    this.mirror.dispose();
+    this.sky.dispose();
+    this.assets.release();
     this.world.dispose();
     this.world.release();
     this.renderer.dispose();
@@ -1021,9 +1080,7 @@ function groundMarker() {
     new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     new THREE.ShaderMaterial({
       uniforms: { k: { value: 0 } },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      ...GLOW,
       vertexShader: "varying vec2 vUv; void main() { vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
       fragmentShader: `precision highp float; varying vec2 vUv; uniform float k;
         void main() {

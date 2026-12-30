@@ -201,7 +201,7 @@ export function paintMap(px: number, city: City) {
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,.75)";
   ctx.shadowBlur = (px / MAP_SIZE) * 3.4;
-  ctx.fillStyle = "#3b3733";
+  ctx.fillStyle = theme.paving; // sub un turn rotund se văd colțurile locului lui
   for (const p of city.footprints) {
     ctx.save();
     ctx.translate(p.x, p.z);
@@ -311,6 +311,7 @@ export function paintLight(px: number, city: City) {
   ctx.fillStyle = "#000";
   ctx.fillRect(-MAP_SIZE / 2, -MAP_SIZE / 2, MAP_SIZE, MAP_SIZE);
   ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.62; // luminile se adună fără să atingă plafonul: altfel portocaliul lor ar trece în galben
   const g = city.lamps.build();
   const p = g.getAttribute("position");
   const col = g.getAttribute("color");

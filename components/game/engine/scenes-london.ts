@@ -295,6 +295,7 @@ function doubleDecker(b: Builder) {
 }
 export function bus(stage: Stage) {
   const b = new Builder();
+  b.shiny = true;
   doubleDecker(b);
   const mesh = new THREE.Mesh(b.build(), stage.lit);
   mesh.scale.setScalar(1.62);

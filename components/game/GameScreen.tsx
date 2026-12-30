@@ -12,6 +12,7 @@ import { useIntroDone } from "../motion/Preloader";
 import { Rich } from "../motion/rich";
 import { useScrollLock } from "../motion/SmoothScroll";
 import type { Controls } from "./engine/drone";
+import { filesFor, grab, versioned } from "./engine/files";
 import type { Game, Hint, Phase, RunResult, ShotResult } from "./engine/game";
 import type { PlaceId } from "./engine/layout";
 import { buy, readProgress, writeProgress, type KitId, type Progress } from "./engine/progress";
@@ -26,6 +27,9 @@ import { TouchControls } from "./TouchControls";
 // Pagina jocului (/game): un ecran întreg, peste restul site-ului. Motorul 3D (components/game/engine) se descarcă abia
 // aici, după intro; până pornește se vede coperta, care e chiar primul cadru al jocului.
 
+const ASSETS = withBasePath("/assets/v2/game/");
+const PATIENCE = 7000; // cât așteaptă coperta fotografiile, pe internet slab; jocul pornește și fără ele
+const isSmall = (touch: boolean) => touch || Math.min(window.innerWidth, window.innerHeight) < 600;
 const HINT_TIME: Partial<Record<Hint, number>> = { fly: 6500, turn: 5000, rec: 5200, light: 5200, low: 3000 };
 const PLACE_KEY = "zc_game_place";
 let serial = 0;
@@ -58,6 +62,7 @@ export function GameScreen() {
   const [muted, setMuted] = useState(false);
   const [place, setPlace] = useState<PlaceId>("cluj");
   const [travelling, setTravelling] = useState(false);
+  const [dressed, setDressed] = useState(false); // au venit și fotografiile (cer, materiale, lumină)
   const [progress, setProgress] = useState<Progress | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [list, setList] = useState<Order[]>([]);
@@ -80,6 +85,11 @@ export function GameScreen() {
   }, []);
 
   useScrollLock(true);
+
+  // Fotografiile jocului pornesc spre pagină din prima clipă, cât încă rulează intro-ul și vine codul
+  useEffect(() => {
+    for (const file of filesFor(readPlace(), isSmall(touchRef.current))) void grab(ASSETS + file).catch(() => {});
+  }, []);
 
   // Cât e deschis jocul, restul paginii (meniul, subsolul, granulația) iese din joc și din ordinea tastei Tab
   useEffect(() => {
@@ -131,7 +141,8 @@ export function GameScreen() {
       await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
       if (gone) return;
       const made = new Game(node, {
-        mobile: touchRef.current || Math.min(window.innerWidth, window.innerHeight) < 600,
+        mobile: isSmall(touchRef.current),
+        assets: ASSETS,
         place: start,
         kit: known.kit,
         owned: new Set(Object.keys(known.album)),
@@ -210,6 +221,11 @@ export function GameScreen() {
       window.addEventListener("blur", blur);
       node.addEventListener("webglcontextlost", lost);
       made.start();
+      void Promise.race([made.loaded, new Promise((done) => later(() => done(null), PATIENCE))]).then(() => {
+        if (gone) return;
+        setDressed(true);
+        later(() => made.warm(), 5000); // apoi și celelalte orașe, ca jocul să meargă întreg fără internet
+      });
       cleanup = () => {
         observer.disconnect();
         document.removeEventListener("visibilitychange", hide);
@@ -259,11 +275,11 @@ export function GameScreen() {
       } catch {
         setFailed(true);
       }
-      setTravelling(false);
+      void Promise.race([game.current?.loaded, new Promise((done) => window.setTimeout(done, PATIENCE))]).then(() => setTravelling(false));
     }, 320);
   };
 
-  const ready = phase !== "loading";
+  const ready = phase !== "loading" && dressed;
   const flying = phase === "play";
   const best = progress?.best[place] ?? 0;
   const album = progress?.album ?? {};
@@ -283,8 +299,8 @@ export function GameScreen() {
     >
       {/* coperta: primul cadru al jocului, până pornește motorul */}
       <picture>
-        <source media="(orientation: portrait)" srcSet={withBasePath("/assets/v2/game/poster-phone.jpg")} />
-        <img src={withBasePath("/assets/v2/game/poster.jpg")} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
+        <source media="(orientation: portrait)" srcSet={ASSETS + versioned("poster-phone.jpg")} />
+        <img src={ASSETS + versioned("poster.jpg")} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover" />
       </picture>
       <canvas ref={canvas} aria-hidden className={`absolute inset-0 h-full w-full transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`} />
       <div aria-hidden className={`pointer-events-none absolute inset-0 bg-ink transition-opacity ${travelling ? "opacity-100 duration-300" : "opacity-0 duration-700"}`} />

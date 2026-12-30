@@ -75,7 +75,8 @@ export class Stage {
   private corner: Corner | null = null;
 
   // `city.builder` primește decorurile nemișcate; aici rămân doar piesele care se mișcă
-  constructor(readonly city: City, readonly u: Uniforms, readonly lit: THREE.ShaderMaterial) {
+  // `drops` = câte picături își permite cascada
+  constructor(readonly city: City, readonly u: Uniforms, readonly lit: THREE.ShaderMaterial, readonly drops: number) {
     this.beams = new Beams(64, u);
     this.group.add(this.beams.mesh);
     this.bob = litMaterial(u, { BOB: "" });

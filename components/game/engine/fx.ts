@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { COMMON, type Uniforms } from "./shaders";
+import { COMMON, GLOW, OVER, SHADOW, detail, type Uniforms } from "./shaders";
 import type { Rng } from "./math";
 
 // Efecte: raze de lumină, abur și scântei, apa cascadei, peretele cu leduri din club, strălucirea de pe jos.
@@ -17,10 +17,8 @@ export class Beams {
     const g = new THREE.CylinderGeometry(1, 0.05, 1, 20, 1, true).translate(0, 0.5, 0);
     const material = new THREE.ShaderMaterial({
       uniforms: u,
-      transparent: true,
-      depthWrite: false,
+      ...GLOW,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
         varying vec3 vC, vN, vV;
         varying float vK;
@@ -93,11 +91,8 @@ export class Puffs {
     g.setAttribute("look", new THREE.Float32BufferAttribute(this.k, 2));
     const mesh = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: u,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.CustomBlending,
+      ...OVER,
       blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: /* glsl */ `
         attribute vec3 velocity, color;
         attribute vec4 life;
@@ -137,6 +132,7 @@ export function waterSheet(points: Array<{ x: number; y: number; w: number }>, u
   const uv: number[] = [];
   const index: number[] = [];
   const cols = 10;
+  const total = points.reduce((s, p, i) => s + (i ? Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) : 0), 0);
   let run = 0;
   points.forEach((p, i) => {
     if (i) run += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y);
@@ -157,10 +153,10 @@ export function waterSheet(points: Array<{ x: number; y: number; w: number }>, u
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: u,
-    transparent: true,
+    uniforms: { ...u, total: { value: total } },
+    ...OVER,
+    defines: detail(),
     side: THREE.DoubleSide,
-    depthWrite: false,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       varying vec3 vW;
@@ -172,6 +168,7 @@ export function waterSheet(points: Array<{ x: number; y: number; w: number }>, u
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON}
+      uniform float total;
       varying vec2 vUv;
       varying vec3 vW;
       void main() {
@@ -181,7 +178,9 @@ export function waterSheet(points: Array<{ x: number; y: number; w: number }>, u
         float edge = smoothstep(0., .16, vUv.x + (b - .5) * .2) * smoothstep(1., .84, vUv.x - (a - .5) * .2);
         vec3 c = mix(vec3(.34, .46, .52), vec3(.96, .97, .98), foam);
         c *= uSkyAmb * .85 + uSunCol * .3 * uShadowOn + streetLight(vW) + .02;
-        gl_FragColor = vec4(withFog(c, vW), edge * (.62 + foam * .38));
+        // jos se destramă în spumă și abur
+        float end = smoothstep(0., 2.6, total - vUv.y + (a - .5) * 2.4);
+        gl_FragColor = vec4(withFog(c, vW), edge * (.5 + foam * .4) * end);
       }`,
   }));
   mesh.renderOrder = 3;
@@ -231,9 +230,7 @@ export function groundGlow(radius: number, color: string, power: { value: number
   const c = new THREE.Color(color);
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: { c: { value: c }, k: power },
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...GLOW,
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: "precision highp float; varying vec2 vUv; uniform vec3 c; uniform float k; void main() { float r = length(vUv - .5) * 2.; gl_FragColor = vec4(c * k * pow(max(1. - r, 0.), 2.), 1.); }",
   }));
@@ -292,8 +289,8 @@ export class Wake {
     g.setIndex(index);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: u,
-      transparent: true,
-      depthWrite: false,
+      ...OVER,
+      defines: detail(),
       side: THREE.DoubleSide,
       vertexShader: "attribute vec3 age; varying vec3 vA, vW; void main() { vA = age; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }",
       fragmentShader: /* glsl */ `
@@ -341,8 +338,7 @@ export class Spray {
     g.setAttribute("size", this.s);
     this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: u,
-      transparent: true,
-      depthWrite: false,
+      ...OVER,
       vertexShader: /* glsl */ `
         attribute vec2 size;
         uniform float uPx, uShadowOn;
@@ -365,5 +361,118 @@ export class Spray {
   }
   commit() {
     this.p.needsUpdate = this.s.needsUpdate = true;
+  }
+}
+
+// ---------------- picăturile unei cascade: mii de fire de apă, fiecare cu căderea lui, întinse pe direcția în care merg
+export class Falls {
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  // `steps` = pragurile de pe care cade apa: de unde pleacă, cât de lată e și până la ce înălțime ajunge
+  constructor(steps: Array<{ x: number; y: number; w: number; to: number; push: number }>, count: number, r: Rng, u: Uniforms) {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const from: number[] = [];
+    const speed: number[] = [];
+    const life: number[] = [];
+    const G = 17;
+    for (let i = 0; i < count; i++) {
+      const s = steps[i % steps.length];
+      const splash = r.chance(0.3);
+      const across = (r.next() + r.next() - 1) * 0.5 * s.w;
+      if (splash) {
+        // stropii care sar de jos
+        const x = s.x + s.push * Math.sqrt((2 * (s.y - s.to)) / G);
+        const up = r.range(2.2, 7.4);
+        from.push(x + r.range(-0.5, 0.9), s.to, across * 1.25);
+        speed.push(r.range(-0.6, 3.4), up, r.range(-2.4, 2.4));
+        life.push(r.next(), (2 * up) / G, r.range(0.014, 0.034), 1);
+      } else {
+        from.push(s.x + r.range(-0.3, 0.5), s.y + r.range(-0.1, 0.35), across);
+        speed.push(s.push * r.range(0.7, 1.35), r.range(-1.2, 0.5), across * r.range(-0.05, 0.16));
+        life.push(r.next(), Math.sqrt((2 * (s.y - s.to)) / G) * r.range(0.96, 1.04), r.range(0.014, 0.042), 0);
+      }
+    }
+    g.setAttribute("from", new THREE.InstancedBufferAttribute(new Float32Array(from), 3));
+    g.setAttribute("speed", new THREE.InstancedBufferAttribute(new Float32Array(speed), 3));
+    g.setAttribute("life", new THREE.InstancedBufferAttribute(new Float32Array(life), 4));
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: u,
+      ...OVER,
+      side: THREE.DoubleSide,
+      vertexShader: /* glsl */ `
+        attribute vec3 from, speed;
+        attribute vec4 life; // decalaj, cât durează, grosime, 1 = strop care sare
+        uniform float uTime, uShadowOn;
+        uniform vec3 uSkyAmb, uSunCol, uSunDir;
+        varying vec4 vC;
+        varying vec2 vQ;
+        void main() {
+          float k = fract(uTime / life.y + life.x), t = k * life.y;
+          vec3 v = speed - vec3(0., ${G.toFixed(1)} * t, 0.);
+          vec3 p = from + speed * t - vec3(0., ${(G / 2).toFixed(1)} * t * t, 0.);
+          vec3 a = (modelViewMatrix * vec4(p, 1.)).xyz;
+          vec3 b = (modelViewMatrix * vec4(p - v * mix(.085, .03, life.w), 1.)).xyz;
+          vec2 d = b.xy - a.xy;
+          vec2 side = normalize(vec2(-d.y, d.x) + 1e-5);
+          float far = -a.z;
+          float wide = max(life.z * (1. + k * .8), far * .0011);
+          vec3 q = mix(a, b, position.y);
+          q.xy += side * position.x * wide;
+          vQ = vec2(position.x, position.y);
+          float back = pow(max(dot(normalize(a), normalize((viewMatrix * vec4(uSunDir, 0.)).xyz)), 0.), 4.);
+          vec3 lit = uSkyAmb * 1.25 + uSunCol * uShadowOn * (.22 + .9 * back);
+          float fade = smoothstep(0., .08, k) * (1. - smoothstep(.86, 1., k)) * mix(1., .75, life.w);
+          vC = vec4(lit * vec3(.93, .97, 1.), fade * min(1., life.z * (1. + k * .8) / wide * 1.3) * .7);
+          gl_Position = projectionMatrix * vec4(q, 1.);
+        }`,
+      fragmentShader: "precision highp float; varying vec4 vC; varying vec2 vQ; void main() { gl_FragColor = vec4(vC.rgb, vC.a * (1. - vQ.x * vQ.x) * smoothstep(1., .55, vQ.y) * smoothstep(0., .12, vQ.y)); }",
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 6;
+  }
+}
+
+// ---------------- praful și polenul din aer: se văd doar unde bate soarele, în jurul camerei
+export class Motes {
+  readonly mesh: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  constructor(count: number, r: Rng, u: Uniforms) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: count * 3 }, () => r.next()), 3));
+    g.setAttribute("seed", new THREE.Float32BufferAttribute(Array.from({ length: count * 2 }, () => r.next()), 2));
+    this.mesh = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: u,
+      ...GLOW,
+      defines: detail(),
+      vertexShader: /* glsl */ `
+        precision highp sampler2DShadow;
+        ${SHADOW}
+        attribute vec2 seed;
+        uniform float uTime, uPx, uShadowOn, uDesert;
+        uniform vec3 uSunCol, uSunDir;
+        uniform shadowMap uNear;
+        uniform mat4 uNearM;
+        varying vec3 vC;
+        const vec3 BOX = vec3(46., 26., 46.);
+        void main() {
+          vec3 wind = vec3(mix(.35, 1.5, uDesert), mix(.05, .12, uDesert), .22);
+          vec3 p = position * BOX + wind * uTime * (.6 + seed.x) + vec3(sin(uTime * .5 + seed.y * 40.), sin(uTime * .37 + seed.x * 30.) * .6, cos(uTime * .43 + seed.y * 20.)) * .8;
+          p = cameraPosition + mod(p - cameraPosition, BOX) - BOX * .5;
+          vec4 mv = viewMatrix * vec4(p, 1.);
+          float d = -mv.z;
+          vec3 s = (uNearM * vec4(p, 1.)).xyz, e = abs(s - .5);
+          float open = max(e.x, max(e.y, e.z)) < .5 ? tap(uNear, s) : 1.;
+          float back = pow(max(dot(normalize(p - cameraPosition), uSunDir), 0.), 3.);
+          float size = mix(.022, .06, seed.x * seed.x);
+          float px = size * uPx / max(d, .1);
+          gl_PointSize = clamp(px, 1.4, 9.);
+          float twinkle = .55 + .45 * sin(uTime * (1.5 + seed.y * 3.) + seed.x * 60.);
+          vC = uSunCol * uShadowOn * open * (.05 + 1.1 * back) * twinkle * min(1., px / 1.4) * smoothstep(1.5, 5., d) * smoothstep(24., 13., d) * .55;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: "precision highp float; varying vec3 vC; void main() { float r = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vC * pow(max(1. - r, 0.), 1.6), 1.); }",
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 13;
   }
 }
