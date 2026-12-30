@@ -175,7 +175,7 @@ void main() {
   }
   vec4 main = texture2D(tex, uv);
   vec3 c = main.rgb;
-  float ca = warp * .012 + glitch * .012 + .0012;
+  float ca = warp * .0065 + glitch * .012 + .0012;
   vec2 o = q * dot(q, q) * ca * 6. + vec2(glitch * .006, 0.);
   c.r = texture2D(tex, uv + o).r;
   c.b = texture2D(tex, uv - o).b;
